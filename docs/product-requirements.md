@@ -37,6 +37,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] Shows the town name (e.g. "Great Falls, VA"), or `FALLBACK_LOCATION_NAME` when set.
   - [x] Shows current conditions and a 3-day forecast (high/low, chance of rain), refreshed every 15 minutes, in `TEMPERATURE_UNIT`.
   - [x] A search button on the weather card finds any city by name; picking one shows that city's weather until "My location" is tapped or the display returns to the slideshow.
+  - [x] Tapping the weather card opens hourly charts of temperature, chance of precipitation and wind speed/gusts for the next 72 hours, shown 24 hours at a time with previous/next arrows, each with a tap-to-read crosshair and a table view.
 
 ### PR-4: Three-day agenda
 - **Priority:** Must

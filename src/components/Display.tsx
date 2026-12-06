@@ -13,6 +13,8 @@ export default function Display({ config }: { config: ClientConfig }) {
   const [mode, setMode] = useState<Mode>('photos')
   // A city searched on the dashboard is temporary: going back to photos returns to the tablet's location.
   const [weatherCity, setWeatherCity] = useState<CitySearchResult | null>(null)
+  // Bumped on every return to photos so pop-ups opened on the dashboard don't reappear next time.
+  const [session, setSession] = useState(0)
   const idleTimer = useRef<number | undefined>(undefined)
   const shownAt = useRef(0)
   useWakeLock()
@@ -21,6 +23,7 @@ export default function Display({ config }: { config: ClientConfig }) {
     window.clearTimeout(idleTimer.current)
     setMode('photos')
     setWeatherCity(null)
+    setSession((s) => s + 1)
   }, [])
 
   const engage = useCallback(() => {
@@ -41,10 +44,11 @@ export default function Display({ config }: { config: ClientConfig }) {
     }
   }, [engage])
 
-  // Ignore the tap that woke the dashboard so it can't also press a button there.
+  // Ignore the tap that woke the dashboard so it can't also press something there.
+  const isWakingTap = useCallback(() => Date.now() - shownAt.current < 600, [])
   const requestPhotos = useCallback(() => {
-    if (Date.now() - shownAt.current > 600) showPhotos()
-  }, [showPhotos])
+    if (!isWakingTap()) showPhotos()
+  }, [showPhotos, isWakingTap])
 
   return (
     <main className="display" data-mode={mode}>
@@ -55,6 +59,8 @@ export default function Display({ config }: { config: ClientConfig }) {
         onShowPhotos={requestPhotos}
         weatherCity={weatherCity}
         onWeatherCityChange={setWeatherCity}
+        session={session}
+        isWakingTap={isWakingTap}
       />
     </main>
   )

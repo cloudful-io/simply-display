@@ -6,6 +6,7 @@ import { describeWeatherCode, fetchForecast, fetchPlaceName, type CitySearchResu
 import { usePolling } from './hooks'
 import { LocationIcon, SearchIcon, WeatherIcon } from './icons'
 import CitySearch from './CitySearch'
+import HourlyDetail from './HourlyDetail'
 
 interface Place {
   latitude: number
@@ -85,12 +86,19 @@ interface Props {
   /** A city picked with the search, shown instead of the tablet's location; null for the tablet's location. */
   city: CitySearchResult | null
   onCityChange: (city: CitySearchResult | null) => void
+  /** Changes each time the display goes back to photos; pop-ups opened in an earlier visit stay closed. */
+  session: number
+  /** True for the tap that woke the dashboard, which must not also open things. */
+  isWakingTap: () => boolean
 }
 
-export default function Weather({ config, city, onCityChange }: Props) {
+export default function Weather({ config, city, onCityChange, session, isWakingTap }: Props) {
   const { place, error: locationError } = useLocation(config.fallbackLocation)
   const placeName = usePlaceName(place)
-  const [searching, setSearching] = useState(false)
+  const [searchSession, setSearchSession] = useState<number | null>(null)
+  const [detailSession, setDetailSession] = useState<number | null>(null)
+  const searching = searchSession === session
+  const showingDetail = detailSession === session
 
   const target = city ?? place
   const latitude = target?.latitude
@@ -107,38 +115,74 @@ export default function Weather({ config, city, onCityChange }: Props) {
   // Ignore the previous place's forecast while the new one loads.
   const forecast = data?.key === targetKey ? data.forecast : null
   const windUnit = config.temperatureUnit === 'fahrenheit' ? 'mph' : 'km/h'
+  const precipUnit = config.temperatureUnit === 'fahrenheit' ? 'in' : 'mm'
   const title = city ? city.name : placeName || 'Weather'
+  const canOpenDetail = Boolean(forecast && forecast.hourly.length > 0)
+  const openDetail = () => {
+    if (canOpenDetail && !isWakingTap()) setDetailSession(session)
+  }
 
   return (
-    <div className="weather card">
-      <div className="card-title weather-title">
-        {city ? <LocationIcon className="card-icon" /> : <WeatherIcon className="card-icon" />}
-        <h2>{title}</h2>
-        {city ? (
-          <button type="button" className="chip" onClick={() => onCityChange(null)}>
-            My location
+    <>
+      <div className={canOpenDetail ? 'weather card is-tappable' : 'weather card'} onClick={openDetail}>
+        <div className="card-title weather-title">
+          {city ? <LocationIcon className="card-icon" /> : <WeatherIcon className="card-icon" />}
+          <h2>{title}</h2>
+          {city ? (
+            <button
+              type="button"
+              className="chip"
+              onClick={(e) => {
+                e.stopPropagation()
+                onCityChange(null)
+              }}
+            >
+              My location
+            </button>
+          ) : null}
+          <button type="button" className="icon-button" aria-label="Search weather for a city" onClick={(e) => {
+              e.stopPropagation()
+              setSearchSession(session)
+            }}
+          >
+            <SearchIcon />
           </button>
-        ) : null}
-        <button type="button" className="icon-button" aria-label="Search weather for a city" onClick={() => setSearching(true)}>
-          <SearchIcon />
-        </button>
+        </div>
+        {forecast ? (
+          <>
+            <ForecastView forecast={forecast} windUnit={windUnit} />
+            {canOpenDetail ? (
+              // The whole card opens the detail; this button is the keyboard and screen-reader way in.
+              <button type="button" className="weather-more" aria-label="Show hour-by-hour weather">
+                <span className="muted">Tap for hour by hour ›</span>
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <p className="muted weather-status">{(city ? null : locationError) ?? error ?? 'Loading weather…'}</p>
+        )}
+        {forecast && error ? <div className="stale">Weather may be out of date</div> : null}
       </div>
-      {forecast ? (
-        <ForecastView forecast={forecast} windUnit={windUnit} />
-      ) : (
-        <p className="muted weather-status">{(city ? null : locationError) ?? error ?? 'Loading weather…'}</p>
-      )}
-      {forecast && error ? <div className="stale">Weather may be out of date</div> : null}
+      {/* Pop-ups sit outside the card so their taps don't bubble up and reopen the detail. */}
+      {showingDetail && forecast ? (
+        <HourlyDetail
+          place={title === 'Weather' ? '' : title}
+          hours={forecast.hourly}
+          windUnit={windUnit}
+          precipUnit={precipUnit}
+          onClose={() => setDetailSession(null)}
+        />
+      ) : null}
       {searching ? (
         <CitySearch
-          onClose={() => setSearching(false)}
+          onClose={() => setSearchSession(null)}
           onSelect={(result) => {
-            setSearching(false)
+            setSearchSession(null)
             onCityChange(result)
           }}
         />
       ) : null}
-    </div>
+    </>
   )
 }
 
