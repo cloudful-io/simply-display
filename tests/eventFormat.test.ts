@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '@/lib/calendar'
-import { formatEventWhen, sortGuests, summarizeGuests } from '@/lib/eventFormat'
+import { formatEventWhen, formatReminder, sortGuests, summarizeGuests } from '@/lib/eventFormat'
 
 const base: CalendarEvent = {
   title: 'x',
@@ -15,6 +15,7 @@ const base: CalendarEvent = {
   attendees: [],
   conference: '',
   recurring: false,
+  reminders: [],
 }
 const ny = { locale: 'en-US', timeZone: 'America/New_York' }
 const when = (e: Partial<CalendarEvent>) => formatEventWhen({ ...base, ...e }, ny).replace(/ | /g, ' ')
@@ -51,5 +52,32 @@ describe('guests', () => {
 
   it('sorts yes, maybe, awaiting, no, then by name', () => {
     expect(sortGuests(guests).map((g) => g.name)).toEqual(['Al', 'Cy', 'Di', 'Bo', 'Zoe'])
+  })
+})
+
+describe('formatReminder', () => {
+  const timed = { ...base, start: '2026-12-06T19:00:00.000Z', end: '2026-12-06T20:00:00.000Z' }
+  const allDay = { ...base, allDay: true, start: '2026-12-08', end: '2026-12-09' }
+  const r = (minutesBefore: number, event = timed) => formatReminder({ minutesBefore }, event, ny).replace(/ | /g, ' ')
+
+  it('describes reminders for timed events relative to the start', () => {
+    expect(r(15)).toBe('15 minutes before')
+    expect(r(1)).toBe('1 minute before')
+    expect(r(60)).toBe('1 hour before')
+    expect(r(90)).toBe('1 hour 30 minutes before')
+    expect(r(1440)).toBe('1 day before')
+    expect(r(2 * 10080)).toBe('2 weeks before')
+    expect(r(0)).toBe('At the start')
+    expect(r(-10)).toBe('10 minutes after the start')
+  })
+
+  it('describes all-day reminders as a time on a day', () => {
+    expect(r(15 * 60, allDay)).toBe('9:00 AM the day before')
+    expect(r(-9 * 60, allDay)).toBe('9:00 AM on the day')
+    expect(r(2 * 1440 + 15 * 60, allDay)).toBe('9:00 AM, 3 days before')
+  })
+
+  it('formats a fixed-time reminder in the viewer\'s time zone', () => {
+    expect(formatReminder({ at: '2026-12-06T14:30:00.000Z' }, timed, ny).replace(/ | /g, ' ')).toBe('Sun, Dec 6, 9:30 AM')
   })
 })

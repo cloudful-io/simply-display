@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from 'react'
 import type { Attendee, CalendarEvent } from '@/lib/calendar'
-import { formatEventWhen, sortGuests, summarizeGuests } from '@/lib/eventFormat'
-import { ClockIcon, CloseIcon, LocationIcon, NotesIcon, PeopleIcon, PersonIcon, RepeatIcon, VideoIcon } from './icons'
+import { formatEventWhen, formatReminder, sortGuests, summarizeGuests } from '@/lib/eventFormat'
+import { BellIcon, ClockIcon, CloseIcon, LocationIcon, NotesIcon, PeopleIcon, PersonIcon, RepeatIcon, VideoIcon } from './icons'
 
 const COLORS = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#f87171']
 
@@ -75,6 +75,18 @@ export default function EventDetail({ event, onClose }: Props) {
               ) : null}
             </dd>
           </div>
+          {event.reminders.length > 0 ? (
+            <div>
+              <dt>
+                <BellIcon />
+                <span className="sr-only">Reminders</span>
+              </dt>
+              <dd>
+                {event.reminders.length === 1 ? 'Reminder: ' : 'Reminders: '}
+                {event.reminders.map((r) => formatReminder(r, event)).join(' · ')}
+              </dd>
+            </div>
+          ) : null}
           {event.location ? (
             <div>
               <dt>

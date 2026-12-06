@@ -62,7 +62,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] With more than one calendar, a legend under the day arrows names each calendar next to its colour.
   - [x] If one calendar can't be loaded, the others still show and the legend marks it "didn't load". Only when every calendar fails does the card show an error.
   - [x] Arrows (or a left/right swipe) step through later days three at a time, up to 90 days ahead; a Today button jumps back. "Today" and "Tomorrow" labels follow the real dates.
-  - [x] Tapping an event shows its details: calendar, full date and time, whether it repeats, location, video-call link (as text), organizer, guests with their replies, and notes (Google's formatting flattened to plain text).
+  - [x] Tapping an event shows its details: calendar, full date and time, whether it repeats, location, video-call link (as text), organizer, guests with their replies, reminders carried in the feed (e.g. "15 minutes before", "9:00 AM the day before"), and notes (Google's formatting flattened to plain text).
 
 ### PR-5: Access control
 - **Priority:** Must
@@ -93,6 +93,8 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - The layout and touch targets work on the owner's tablet.
 
 ## Known limitations
+
+- Google's secret iCal feed leaves out the notifications set in Google Calendar itself. Only reminders stored with the event (typically ones added in another app, such as Apple Calendar) can be shown.
 
 - A cancelled occurrence of a repeating event still appears in the calendar if Google's feed lists it.
 

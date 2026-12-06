@@ -1,4 +1,4 @@
-import type { Attendee, CalendarEvent } from './calendar'
+import type { Attendee, CalendarEvent, Reminder } from './calendar'
 import { addDays } from './dates'
 
 interface Options {
@@ -63,4 +63,42 @@ export function sortGuests(attendees: Attendee[]): Attendee[] {
   return [...attendees].sort(
     (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.name.localeCompare(b.name),
   )
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** 90 → "1 hour 30 minutes", 1440 → "1 day", 10080 → "1 week". */
+function spanLabel(minutes: number): string {
+  if (minutes > 0 && minutes % 10080 === 0) return plural(minutes / 10080, 'week')
+  if (minutes > 0 && minutes % 1440 === 0) return plural(minutes / 1440, 'day')
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours === 0) return plural(rest, 'minute')
+  return rest === 0 ? plural(hours, 'hour') : `${plural(hours, 'hour')} ${plural(rest, 'minute')}`
+}
+
+/**
+ * "15 minutes before", "At the start", "9:00 AM the day before" (all-day events),
+ * or a fixed date and time.
+ */
+export function formatReminder(reminder: Reminder, event: CalendarEvent, options: Options = {}): string {
+  if ('at' in reminder) {
+    return fmt({ weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }, options).format(
+      new Date(reminder.at),
+    )
+  }
+  const before = reminder.minutesBefore
+  if (event.allDay) {
+    // All-day events start at midnight, so an offset is really a time on some day.
+    const afterMidnight = -before
+    const dayOffset = Math.floor(afterMidnight / 1440)
+    const clock = fmt({ hour: 'numeric', minute: '2-digit' }, { ...options, timeZone: 'UTC' }).format(
+      new Date(Date.UTC(2000, 0, 1, 0, afterMidnight - dayOffset * 1440)),
+    )
+    if (dayOffset === 0) return `${clock} on the day`
+    if (dayOffset === -1) return `${clock} the day before`
+    return dayOffset < 0 ? `${clock}, ${-dayOffset} days before` : `${clock}, ${plural(dayOffset, 'day')} after`
+  }
+  if (before === 0) return 'At the start'
+  return before > 0 ? `${spanLabel(before)} before` : `${spanLabel(-before)} after the start`
 }

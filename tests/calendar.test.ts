@@ -122,6 +122,60 @@ describe('buildAgenda', () => {
   })
 })
 
+describe('reminders', () => {
+  const alarm = (lines: string) => `BEGIN:VALARM\n${lines}\nEND:VALARM`
+
+  it('reads relative and fixed reminders, earliest first', () => {
+    const feed = ics(
+      event(
+        'r',
+        [
+          'DTSTART:20261205T200000Z',
+          'DTEND:20261205T210000Z',
+          'SUMMARY:Dinner',
+          alarm('ACTION:DISPLAY\nTRIGGER:-PT15M\nDESCRIPTION:x'),
+          alarm('ACTION:AUDIO\nTRIGGER:-P1D'),
+          alarm('ACTION:DISPLAY\nTRIGGER;VALUE=DATE-TIME:20261205T120000Z\nDESCRIPTION:x'),
+          alarm('ACTION:DISPLAY\nTRIGGER:-PT15M\nDESCRIPTION:duplicate'),
+        ].join('\n'),
+      ),
+    )
+    expect(buildAgenda([feed], now, tz)[0].events[0].reminders).toEqual([
+      { minutesBefore: 1440 },
+      { at: '2026-12-05T12:00:00.000Z' },
+      { minutesBefore: 15 },
+    ])
+  })
+
+  it('skips "no alert" placeholders and counts RELATED=END from the end', () => {
+    const feed = ics(
+      event(
+        'n',
+        [
+          'DTSTART:20261205T200000Z',
+          'DTEND:20261205T210000Z',
+          'SUMMARY:Call',
+          alarm('ACTION:NONE\nTRIGGER;VALUE=DATE-TIME:19760401T005545Z'),
+          alarm('ACTION:DISPLAY\nTRIGGER;RELATED=END:-PT10M\nDESCRIPTION:x'),
+        ].join('\n'),
+      ),
+    )
+    expect(buildAgenda([feed], now, tz)[0].events[0].reminders).toEqual([{ minutesBefore: -50 }])
+  })
+
+  it('applies a repeating event\'s reminder to each occurrence, and is empty without alarms', () => {
+    const feed = ics(
+      [
+        event('w', 'DTSTART;TZID=America/New_York:20261205T190000\nDTEND;TZID=America/New_York:20261205T200000\nRRULE:FREQ=DAILY\nSUMMARY:Walk\n' + alarm('ACTION:AUDIO\nTRIGGER:-PT30M')),
+        event('p', 'DTSTART;VALUE=DATE:20261206\nDTEND;VALUE=DATE:20261207\nSUMMARY:Plain'),
+      ].join('\n'),
+    )
+    const days = buildAgenda([feed], now, tz)
+    expect(days[2].events.find((e) => e.title === 'Walk')?.reminders).toEqual([{ minutesBefore: 30 }])
+    expect(days[1].events.find((e) => e.title === 'Plain')?.reminders).toEqual([])
+  })
+})
+
 describe('several calendars', () => {
   afterEach(() => vi.restoreAllMocks())
 
