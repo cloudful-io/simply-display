@@ -38,7 +38,7 @@ export default function Dashboard({ config, visible, onShowPhotos, weatherCity, 
         <Weather config={config} city={weatherCity} onCityChange={onWeatherCityChange} session={session} isWakingTap={isWakingTap} />
       </div>
       <div className="dash-right">
-        <Agenda session={session} isWakingTap={isWakingTap} />
+        <Agenda session={session} isWakingTap={isWakingTap} members={config.familyMembers} />
       </div>
       <div className="photos-hint" role="img" aria-label="Tap outside the cards for photos">
         <PhotosIcon />

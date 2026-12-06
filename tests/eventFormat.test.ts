@@ -16,6 +16,7 @@ const base: CalendarEvent = {
   conference: '',
   recurring: false,
   reminders: [],
+  members: [],
 }
 const ny = { locale: 'en-US', timeZone: 'America/New_York' }
 const when = (e: Partial<CalendarEvent>) => formatEventWhen({ ...base, ...e }, ny).replace(/ | /g, ' ')

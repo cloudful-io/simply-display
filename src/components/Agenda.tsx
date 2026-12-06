@@ -6,6 +6,8 @@ import { addDays, dayKey } from '@/lib/dates'
 import { getJson, usePolling } from './hooks'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
 import EventDetail, { calendarColor } from './EventDetail'
+import MemberBadges, { memberColor } from './MemberBadges'
+import type { MemberBadge } from '@/lib/family'
 
 const PAGE_DAYS = 3
 const viewerTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -37,9 +39,11 @@ interface Props {
   session: number
   /** True for the tap that woke the dashboard, which must not also open an event. */
   isWakingTap: () => boolean
+  /** FAMILY_MEMBERS, for badges on tagged events. */
+  members: MemberBadge[]
 }
 
-export default function Agenda({ session, isWakingTap }: Props) {
+export default function Agenda({ session, isWakingTap, members }: Props) {
   // Like the pop-ups, browsing resets to today when the display goes back to photos.
   const [nav, setNav] = useState({ offset: 0, session })
   const offset = nav.session === session ? nav.offset : 0
@@ -132,10 +136,24 @@ export default function Agenda({ session, isWakingTap }: Props) {
         ))}
       </ul>
     ) : null
+  const memberLegend =
+    members.length > 0 ? (
+      <ul className="calendar-legend member-legend" aria-label="Family members">
+        {members.map((m, i) => (
+          <li key={m.name}>
+            <span className="member-badge" style={{ background: memberColor(i) }} aria-hidden>
+              {m.label}
+            </span>
+            {m.name}
+          </li>
+        ))}
+      </ul>
+    ) : null
 
   return (
     <div className="agenda" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)}>
       {navBar}
+      {memberLegend}
       {legend}
       {loadingOther && error ? <div className="stale">Couldn’t load those days. Showing {shortDate(days[0].date)} onward.</div> : null}
       <div className={loadingOther ? 'agenda-days is-loading' : 'agenda-days'}>
@@ -162,6 +180,7 @@ export default function Agenda({ session, isWakingTap }: Props) {
                       <span className="event-dot" style={{ background: calendarColor(event.calendarIndex) }} />
                       <span className="event-time">{timeLabel(event, day.date)}</span>
                       <span className="event-title">
+                        <MemberBadges indexes={event.members} members={members} />
                         {event.title}
                         {event.location ? <span className="event-location">{event.location}</span> : null}
                       </span>
@@ -174,7 +193,7 @@ export default function Agenda({ session, isWakingTap }: Props) {
         ))}
       </div>
       {error && !loadingOther ? <div className="stale">Calendar may be out of date</div> : null}
-      {open ? <EventDetail event={open} onClose={() => setSelected(null)} /> : null}
+      {open ? <EventDetail event={open} members={members} onClose={() => setSelected(null)} /> : null}
     </div>
   )
 }
