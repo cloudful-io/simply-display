@@ -45,7 +45,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .dash-time { font-size: 5.5rem; font-weight: 200; line-height: 1; letter-spacing: -0.02em; }
 .dash-date { font-size: 1.4rem; color: var(--muted); margin-top: 8px; }
 
-.weather-place { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
 .weather-now { display: flex; align-items: center; gap: 20px; }
 .weather-icon { font-size: 4.5rem; line-height: 1; }
 .weather-temp { font-size: 4rem; font-weight: 300; line-height: 1; }
@@ -57,8 +56,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .wd-rain { color: var(--muted); font-size: 0.95rem; }
 
 .agenda { display: flex; flex-direction: column; gap: 16px; }
-.agenda-day h2 { margin: 0 0 12px; font-size: 1.35rem; font-weight: 600; display: flex; gap: 12px; align-items: baseline; }
-.agenda-day h2 .muted { font-size: 1rem; font-weight: 400; }
+.card-title { margin: 0 0 14px; font-size: 1.3rem; font-weight: 600; display: flex; gap: 10px; align-items: center; }
+.card-title .muted { font-size: 1rem; font-weight: 400; }
+.card-icon { width: 2rem; height: 2rem; flex: none; color: var(--muted); }
 .agenda-day p { margin: 0; }
 .agenda-day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .agenda-day li { display: grid; grid-template-columns: 10px 9.5rem 1fr; gap: 12px; align-items: baseline; font-size: 1.1rem; }

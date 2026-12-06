@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ClientConfig } from '@/lib/config'
 import { describeWeatherCode, fetchForecast, fetchPlaceName } from '@/lib/weather'
 import { usePolling } from './hooks'
+import { WeatherIcon } from './icons'
 
 interface Place {
   latitude: number
@@ -95,7 +96,10 @@ export default function Weather({ config }: { config: ClientConfig }) {
   const now = describeWeatherCode(forecast.current.code, forecast.current.isDay)
   return (
     <div className="weather card">
-      {placeName ? <div className="weather-place">{placeName}</div> : null}
+      <h2 className="card-title">
+        <WeatherIcon className="card-icon" />
+        {placeName || 'Weather'}
+      </h2>
       <div className="weather-now">
         <span className="weather-icon" aria-hidden>
           {now.icon}
