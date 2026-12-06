@@ -2,18 +2,28 @@
 
 ## Product summary
 
-Simply Display is an always-on web page for a wall or counter tablet. While nobody is using it, it shows a slideshow of photos from one Google Photos album. When someone touches it, it shows the local weather and the calendar for today, tomorrow and the day after.
+Simply Display is an always-on web page for a wall or counter tablet. While nobody is using it, it shows a slideshow of photos from one Google Photos album. A touch brings up a dashboard with the local weather and the household's Google Calendar. From there you can look at the weather hour by hour, check another city's weather, open any event for its details, and browse the calendar weeks ahead. Left alone, it goes back to the photos.
 
 ## Goals
 
 - A photo frame that runs unattended for weeks.
-- Glanceable weather and upcoming appointments with one tap.
+- Glanceable weather and upcoming appointments with one tap, and more detail one tap further.
 - Personal data (photos, calendar) visible only on the owner's devices.
 
 ## Non-goals
 
 - Editing calendar events or managing photos from the display.
 - Multiple users or accounts.
+- Opening links or other apps from the display (it must stay on the display).
+
+## Users and use cases
+
+| User | Need | Desired outcome |
+| --- | --- | --- |
+| Household member passing by | See family photos | Photos rotate without anyone touching the tablet |
+| Household member planning the day | Weather and today's appointments | One tap shows both; it returns to photos by itself |
+| Household member planning ahead | Rain timing, later appointments, who is coming | Hourly charts, browsing days ahead, event details |
+| Owner | Keep the display private and running | One-time token per device; nothing to maintain day to day |
 
 ## Functional requirements
 
@@ -28,42 +38,67 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Priority:** Must
 - **Acceptance criteria:**
   - [x] Any touch, key or scroll opens the dashboard.
+  - [x] The tap that wakes the dashboard doesn't also press anything on it.
   - [x] The dashboard returns to the slideshow after `IDLE_SECONDS` (default 60) without interaction, or on "Show photos".
+  - [x] Returning to the slideshow resets the dashboard: pop-ups close, a searched city goes back to the tablet's location, and the calendar goes back to today.
+  - [x] Each card has a header icon: weather (or a pin for a searched city) and a calendar page showing the day's date.
 
-### PR-3: Weather for the current location
+### PR-3: Weather
 - **Priority:** Must
 - **Acceptance criteria:**
   - [x] Uses the tablet's location; falls back to the last known location, then to `FALLBACK_LATITUDE`/`FALLBACK_LONGITUDE`.
-  - [x] Shows the town name (e.g. "Great Falls, VA"), or `FALLBACK_LOCATION_NAME` when set.
-  - [x] Shows current conditions and a 3-day forecast (high/low, chance of rain), refreshed every 15 minutes, in `TEMPERATURE_UNIT`.
-  - [x] A search button on the weather card finds any city by name; picking one shows that city's weather until "My location" is tapped or the display returns to the slideshow.
-  - [x] Tapping the weather card opens hourly charts of temperature, chance of precipitation and wind speed/gusts for the next 72 hours, shown 24 hours at a time with previous/next arrows, each with a tap-to-read crosshair and a table view.
+  - [x] Shows the town name (e.g. "Great Falls, VA", not the metro area), or `FALLBACK_LOCATION_NAME` when set.
+  - [x] Shows current conditions (temperature, feels-like, humidity, wind) and a 3-day forecast (high/low, chance of rain), refreshed every 15 minutes, in `TEMPERATURE_UNIT`.
+  - [x] A search button finds any city by name (results distinguish same-named places, e.g. "Paris, France" and "Paris, TX"). Picking one shows that city's weather until "My location" is tapped or the display returns to the slideshow.
+  - [x] Tapping anywhere on the weather card (other than its buttons) opens an hourly view for the next 72 hours, 24 hours at a time with previous/next arrows.
+  - [x] The hourly view switches between temperature (line, weather icons), chance of precipitation (bars, amount in the readout) and wind speed with gusts (two lines). Tapping or dragging across a chart, or the arrow keys, reads out each hour. A table view lists every hour, including wind direction.
+  - [x] Hourly pages share one scale so they compare fairly; times are the location's local time.
 
-### PR-4: Three-day agenda
+### PR-4: Calendar
 - **Priority:** Must
 - **Acceptance criteria:**
-  - [x] Lists events from one or more Google Calendars (`GOOGLE_CALENDAR_ICS_URLS`) for today, tomorrow and the day after, in the tablet's time zone.
+  - [x] Lists events from one or more Google Calendars (`GOOGLE_CALENDAR_ICS_URLS`), three days at a time starting today, in the tablet's time zone. Refreshes every 5 minutes.
   - [x] Includes recurring events (with exclusions and moved occurrences), all-day and multi-day events; colours events by calendar.
-  - [x] Arrows (or a left/right swipe) step through later days three at a time, up to 90 days ahead; a Today button jumps back, and the calendar returns to today when the display goes back to photos.
-  - [x] Refreshes every 5 minutes.
-  - [x] Tapping an event shows its details: calendar, full date and time, whether it repeats, location, video-call link, organizer, guests with their replies, and notes (Google's formatting flattened to plain text).
+  - [x] Arrows (or a left/right swipe) step through later days three at a time, up to 90 days ahead; a Today button jumps back. "Today" and "Tomorrow" labels follow the real dates.
+  - [x] Tapping an event shows its details: calendar, full date and time, whether it repeats, location, video-call link (as text), organizer, guests with their replies, and notes (Google's formatting flattened to plain text).
 
 ### PR-5: Access control
 - **Priority:** Must
 - **Acceptance criteria:**
-  - [x] In production every page and API requires a cookie set by entering `ACCESS_TOKEN` once on `/login`.
-  - [x] Production without `ACCESS_TOKEN` refuses all requests.
+  - [x] In production every page and API requires a cookie set by entering `ACCESS_TOKEN` once on `/login`; the cookie lasts 400 days.
+  - [x] Production without `ACCESS_TOKEN` refuses all requests. In development, an unset token leaves the app open.
 
 ## Quality requirements
 
-- Keeps the screen awake where the Screen Wake Lock API is available.
-- Keeps showing the last good data when a refresh fails, with a "may be out of date" note.
+- **Always on:** keeps the screen awake where the Screen Wake Lock API is available.
+- **Resilience:** keeps showing the last good data when a refresh fails, with a "may be out of date" note; while the calendar loads another range, the previous one stays visible, dimmed.
+- **Accessibility:** icon-only buttons have names for screen readers and hover tooltips; every chart has a keyboard readout and a table view; colour is never the only way to tell chart series apart (legend and labels); chart colours pass colour-blind separation checks against the panel background.
+- **Touch:** icon buttons are 40–44 px; text buttons ("Today", "My location") are about 35 px; swipes don't also open the event they start on.
+- **Privacy:** location sent to third-party services is rounded to about 1 km; event notes are shown as plain text only.
 
 ## Constraints and assumptions
 
-- Google no longer lets third-party apps read arbitrary Google Photos albums through the Library API (since March 2025). The app reads the album's public share page instead. This format is unofficial and may change; only the photos in the page's initial load (about the first 300) are used.
-- The calendar is read from each calendar's "Secret address in iCal format", so no Google OAuth is needed.
+### Constraints
+
+- Google no longer lets third-party apps read arbitrary Google Photos albums through the Library API (since March 2025). The app reads the album's public share page instead. This format is unofficial and may change; only the photos in the page's initial load (about the first 300) are used. Anyone with the album link can see the photos.
+- The calendar is read from each calendar's "Secret address in iCal format", so no Google OAuth is needed. Anyone with that address can read the calendar.
+- Location and the screen wake lock only work over HTTPS (or on `localhost`).
+
+### Assumptions to validate
+
+- The slideshow works with the owner's real shared album (only tested against sample page text so far).
+- The layout and touch targets work on the owner's tablet.
+
+## Known limitations
+
+- A cancelled occurrence of a repeating event still appears in the calendar if Google's feed lists it.
 
 ## Open questions
 
 - [ ] Hosting provider (Vercel is assumed by the docs; any Node host works).
+- [ ] Which additional cards to add. Candidates discussed, none approved: weather alerts, trash and recycling day, countdowns, sun and moon, air quality, headlines.
+
+## Out of scope
+
+- Writing to Google Photos or Google Calendar.
+- Push notifications or sound.
