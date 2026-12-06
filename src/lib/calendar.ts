@@ -19,7 +19,15 @@ export interface CalendarEvent {
   /** Video call link, when the event has one. */
   conference: string
   recurring: boolean
+  /** Reminders carried in the feed (Google leaves out the notifications set in Google itself). */
+  reminders: Reminder[]
 }
+
+/**
+ * When a reminder goes off: `minutesBefore` the start (negative = after it),
+ * or at a fixed instant (`at`, ISO).
+ */
+export type Reminder = { minutesBefore: number } | { at: string }
 
 export type AttendeeStatus = 'accepted' | 'declined' | 'tentative' | 'needs-action'
 
@@ -52,7 +60,16 @@ interface IcalEvent {
   endDate: IcalTime
   isRecurring(): boolean
   isRecurrenceException(): boolean
-  component: { getFirstProperty(name: string): IcalProperty | null; getFirstPropertyValue(name: string): unknown }
+  component: IcalComponent
+}
+interface IcalComponent {
+  getFirstProperty(name: string): IcalProperty | null
+  getFirstPropertyValue(name: string): unknown
+  getAllSubcomponents(name: string): IcalComponent[]
+}
+/** A relative TRIGGER value (ical.js Duration). */
+interface IcalDuration {
+  toSeconds(): number
 }
 interface IcalOccurrence {
   item: IcalEvent
@@ -134,6 +151,46 @@ function eventDetails(item: IcalEvent) {
   }
 }
 
+const MAX_REMINDERS = 10
+// Apple Calendar marks "no alert" with ACTION:NONE and a fixed trigger in 1976; skip anything that old.
+const EARLIEST_REMINDER = Date.UTC(2000, 0, 1)
+
+/** The event's alarms, as minutes before this occurrence's start or fixed instants. */
+function reminders(item: IcalEvent, startDate: IcalTime, endDate: IcalTime): Reminder[] {
+  const out: Reminder[] = []
+  const seen = new Set<string>()
+  for (const alarm of item.component.getAllSubcomponents('valarm')) {
+    if (String(alarm.getFirstPropertyValue('action') ?? '').toUpperCase() === 'NONE') continue
+    const trigger = alarm.getFirstProperty('trigger')
+    const value = trigger?.getFirstValue()
+    if (!trigger || !value) continue
+    let reminder: Reminder
+    if (typeof (value as IcalDuration).toSeconds === 'function') {
+      let seconds = (value as IcalDuration).toSeconds()
+      // Usually relative to the start; RELATED=END counts from the end instead.
+      if (trigger.getParameter('related')?.toUpperCase() === 'END') {
+        seconds += (endDate.toJSDate().getTime() - startDate.toJSDate().getTime()) / 1000
+      }
+      reminder = { minutesBefore: Math.round(-seconds / 60) }
+    } else if (typeof (value as IcalTime).toJSDate === 'function') {
+      const at = (value as IcalTime).toJSDate()
+      if (Number.isNaN(at.getTime()) || at.getTime() < EARLIEST_REMINDER) continue
+      reminder = { at: at.toISOString() }
+    } else {
+      continue
+    }
+    const key = JSON.stringify(reminder)
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(reminder)
+    if (out.length === MAX_REMINDERS) break
+  }
+  // Earliest reminder first.
+  const sortValue = (r: Reminder) =>
+    'at' in r ? new Date(r.at).getTime() : startDate.toJSDate().getTime() - r.minutesBefore * 60_000
+  return out.sort((a, b) => sortValue(a) - sortValue(b))
+}
+
 function toEvent(
   item: IcalEvent,
   startDate: IcalTime,
@@ -155,6 +212,7 @@ function toEvent(
     start,
     end,
     ...eventDetails(item),
+    reminders: reminders(item, startDate, endDate),
   }
 }
 
