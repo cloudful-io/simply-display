@@ -1,0 +1,70 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+
+/** Current time, updated every `intervalMs`. */
+export function useNow(intervalMs = 1000): Date {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), intervalMs)
+    return () => window.clearInterval(id)
+  }, [intervalMs])
+  return now
+}
+
+/** Poll an async loader; keeps the last good value when a refresh fails. */
+export function usePolling<T>(load: (() => Promise<T>) | null, intervalMs: number) {
+  const [state, setState] = useState<{ data: T | null; error: string | null }>({ data: null, error: null })
+  useEffect(() => {
+    if (!load) return
+    let cancelled = false
+    const run = () =>
+      load().then(
+        (data) => !cancelled && setState({ data, error: null }),
+        (error: Error) => !cancelled && setState((s) => ({ data: s.data, error: error.message })),
+      )
+    run()
+    const id = window.setInterval(run, intervalMs)
+    const onVisible = () => document.visibilityState === 'visible' && run()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [load, intervalMs])
+  return state
+}
+
+/** Keep the screen on while the page is visible (where the Screen Wake Lock API exists). */
+export function useWakeLock() {
+  useEffect(() => {
+    if (!('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | null = null
+    const request = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        lock = await navigator.wakeLock.request('screen')
+      } catch {
+        // Denied (e.g. low battery); nothing to do.
+      }
+    }
+    request()
+    document.addEventListener('visibilitychange', request)
+    return () => {
+      document.removeEventListener('visibilitychange', request)
+      lock?.release().catch(() => {})
+    }
+  }, [])
+}
+
+export async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { cache: 'no-store' })
+  const body = await res.json().catch(() => ({}))
+  if (res.status === 401) {
+    window.location.replace(new URL('/login', window.location.href)) // full reload through the auth proxy
+    throw new Error('Signed out')
+  }
+  if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
+  return body as T
+}

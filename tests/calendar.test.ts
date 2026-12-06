@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import { buildAgenda } from '@/lib/calendar'
+
+const ics = (body: string, name = 'Family') => `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//test//EN
+X-WR-CALNAME:${name}
+BEGIN:VTIMEZONE
+TZID:America/New_York
+BEGIN:STANDARD
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+END:DAYLIGHT
+END:VTIMEZONE
+${body}
+END:VCALENDAR`
+
+const event = (uid: string, lines: string) => `BEGIN:VEVENT
+UID:${uid}
+DTSTAMP:20261201T000000Z
+${lines}
+END:VEVENT`
+
+// Saturday 5 Dec 2026, 09:00 in New York.
+const now = new Date('2026-12-05T14:00:00Z')
+const tz = 'America/New_York'
+
+describe('buildAgenda', () => {
+  it('returns today, tomorrow and the day after', () => {
+    const days = buildAgenda([ics('')], now, tz)
+    expect(days.map((d) => d.date)).toEqual(['2026-12-05', '2026-12-06', '2026-12-07'])
+    expect(days.every((d) => d.events.length === 0)).toBe(true)
+  })
+
+  it('places timed events by local day and excludes days outside the window', () => {
+    const feed = ics(
+      [
+        event('a', 'DTSTART;TZID=America/New_York:20261205T190000\nDTEND;TZID=America/New_York:20261205T200000\nSUMMARY:Dinner\nLOCATION:Home'),
+        // 23:30 New York on the 7th is already the 8th in UTC.
+        event('b', 'DTSTART;TZID=America/New_York:20261207T233000\nDTEND;TZID=America/New_York:20261207T234500\nSUMMARY:Late call'),
+        event('c', 'DTSTART;TZID=America/New_York:20261208T090000\nDTEND;TZID=America/New_York:20261208T100000\nSUMMARY:Too far'),
+        event('d', 'DTSTART;TZID=America/New_York:20261204T090000\nDTEND;TZID=America/New_York:20261204T100000\nSUMMARY:Yesterday'),
+      ].join('\n'),
+    )
+    const days = buildAgenda([feed], now, tz)
+    expect(days[0].events.map((e) => e.title)).toEqual(['Dinner'])
+    expect(days[0].events[0]).toMatchObject({ location: 'Home', calendar: 'Family', allDay: false, start: '2026-12-06T00:00:00.000Z' })
+    expect(days[1].events).toEqual([])
+    expect(days[2].events.map((e) => e.title)).toEqual(['Late call'])
+  })
+
+  it('handles all-day and multi-day events', () => {
+    const feed = ics(
+      [
+        event('a', 'DTSTART;VALUE=DATE:20261206\nDTEND;VALUE=DATE:20261207\nSUMMARY:Birthday'),
+        event('b', 'DTSTART;VALUE=DATE:20261204\nDTEND;VALUE=DATE:20261207\nSUMMARY:Trip'),
+      ].join('\n'),
+    )
+    const days = buildAgenda([feed], now, tz)
+    expect(days[0].events.map((e) => e.title)).toEqual(['Trip'])
+    expect(days[1].events.map((e) => e.title).sort()).toEqual(['Birthday', 'Trip'])
+    expect(days[2].events).toEqual([])
+    expect(days[1].events.every((e) => e.allDay)).toBe(true)
+  })
+
+  it('expands recurring events, honouring exclusions and overrides', () => {
+    const feed = ics(
+      [
+        event(
+          'r',
+          'DTSTART;TZID=America/New_York:20240101T080000\nDTEND;TZID=America/New_York:20240101T083000\nRRULE:FREQ=DAILY\nEXDATE;TZID=America/New_York:20261206T080000\nSUMMARY:Walk',
+        ),
+        event(
+          'r',
+          'RECURRENCE-ID;TZID=America/New_York:20261207T080000\nDTSTART;TZID=America/New_York:20261207T100000\nDTEND;TZID=America/New_York:20261207T103000\nSUMMARY:Late walk',
+        ),
+      ].join('\n'),
+    )
+    const days = buildAgenda([feed], now, tz)
+    expect(days[0].events.map((e) => e.title)).toEqual(['Walk'])
+    expect(days[1].events).toEqual([])
+    expect(days[2].events.map((e) => e.title)).toEqual(['Late walk'])
+  })
+
+  it('merges calendars and sorts all-day first, then by time', () => {
+    const a = ics(event('a', 'DTSTART:20261205T200000Z\nDTEND:20261205T210000Z\nSUMMARY:Later'), 'Work')
+    const b = ics(
+      [
+        event('b', 'DTSTART:20261205T150000Z\nDTEND:20261205T160000Z\nSUMMARY:Earlier'),
+        event('c', 'DTSTART;VALUE=DATE:20261205\nDTEND;VALUE=DATE:20261206\nSUMMARY:Holiday'),
+      ].join('\n'),
+      'Home',
+    )
+    const today = buildAgenda([a, b], now, tz)[0].events
+    expect(today.map((e) => [e.title, e.calendar, e.calendarIndex])).toEqual([
+      ['Holiday', 'Home', 1],
+      ['Earlier', 'Home', 1],
+      ['Later', 'Work', 0],
+    ])
+  })
+})
