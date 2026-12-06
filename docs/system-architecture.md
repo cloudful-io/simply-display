@@ -31,7 +31,7 @@ flowchart LR
 | `src/proxy.ts` | Auth gate for every route except `/login` | Cookie `sd_auth` |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets cookie | `POST` form `token` |
 | `src/app/api/photos` | Lists album photos, cached 1 h in memory | `GET` → `{ photos: Photo[] }` |
-| `src/app/api/calendar` | Fetches ICS feeds, expands 3 days | `GET ?tz=<IANA>` → `{ days: CalendarDay[] }` |
+| `src/app/api/calendar` | Fetches ICS feeds, expands 3 days | `GET ?tz=<IANA>&offset=<0-90>` → `{ days: CalendarDay[] }` (3 days from today + offset) |
 | `src/lib/*` | Pure logic: parsing, agenda building, weather mapping, config | Unit-tested in `tests/` |
 | `src/components/*` | Display mode switching, slideshow, dashboard, weather, agenda | React client components |
 

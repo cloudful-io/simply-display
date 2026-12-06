@@ -128,3 +128,56 @@ export function ChevronRightIcon({ className }: { className?: string }) {
     </svg>
   )
 }
+
+export function ClockIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  )
+}
+
+export function RepeatIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19l-3-3M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5l3 3" />
+    </svg>
+  )
+}
+
+export function VideoIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+      <path d="M15.5 10.5l5-3v9l-5-3z" />
+    </svg>
+  )
+}
+
+export function PersonIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </svg>
+  )
+}
+
+export function PeopleIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="9" cy="8.5" r="3" />
+      <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+      <path d="M15.5 5.8a3 3 0 0 1 0 5.4M17 14.3a5.5 5.5 0 0 1 3.5 4.7" />
+    </svg>
+  )
+}
+
+export function NotesIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5 4.5h14M5 9.5h14M5 14.5h14M5 19.5h9" />
+    </svg>
+  )
+}

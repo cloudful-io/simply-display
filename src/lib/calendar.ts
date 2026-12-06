@@ -12,6 +12,20 @@ export interface CalendarEvent {
   start: string
   /** ISO instant for timed events, exclusive "YYYY-MM-DD" for all-day events. */
   end: string
+  /** Notes as plain text (Google's formatting and links flattened). */
+  description: string
+  organizer: string
+  attendees: Attendee[]
+  /** Video call link, when the event has one. */
+  conference: string
+  recurring: boolean
+}
+
+export type AttendeeStatus = 'accepted' | 'declined' | 'tentative' | 'needs-action'
+
+export interface Attendee {
+  name: string
+  status: AttendeeStatus
 }
 
 export interface CalendarDay {
@@ -25,11 +39,20 @@ interface IcalTime {
   toJSDate(): Date
   toString(): string
 }
+interface IcalProperty {
+  getParameter(name: string): string | undefined
+  getFirstValue(): unknown
+}
 interface IcalEvent {
   summary?: string
   location?: string
+  description?: string
+  attendees?: IcalProperty[]
   startDate: IcalTime
   endDate: IcalTime
+  isRecurring(): boolean
+  isRecurrenceException(): boolean
+  component: { getFirstProperty(name: string): IcalProperty | null; getFirstPropertyValue(name: string): unknown }
 }
 interface IcalOccurrence {
   item: IcalEvent
@@ -40,6 +63,75 @@ interface IcalOccurrence {
 function calendarName(ics: string, index: number): string {
   const match = ics.match(/^X-WR-CALNAME:(.*)$/m)
   return match ? match[1].trim().replace(/\\,/g, ',') : `Calendar ${index + 1}`
+}
+
+const MAX_DESCRIPTION = 4000
+const MAX_ATTENDEES = 50
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+
+/**
+ * Google Calendar notes may hold HTML. Flatten it to plain text: line breaks kept, links shown
+ * as "text (url)", everything else dropped. The result is rendered as text, never as HTML.
+ */
+export function toPlainText(input: string): string {
+  const text = input
+    .replace(/\r\n?/g, '\n')
+    .replace(/<a\b[^>]*href\s*=\s*["']([^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, label: string) => {
+      const inner = label.replace(/<[^>]*>/g, '').trim()
+      return !inner || inner === href ? href : `${inner} (${href})`
+    })
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<li\b[^>]*>/gi, '\n• ')
+    .replace(/<\/(p|div|ul|ol|h[1-6])>/gi, '\n') // <li> already starts its own line
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
+      if (code[0] === '#') {
+        const n = code[1].toLowerCase() === 'x' ? Number.parseInt(code.slice(2), 16) : Number.parseInt(code.slice(1), 10)
+        return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match
+      }
+      return ENTITIES[code.toLowerCase()] ?? match
+    })
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION).trimEnd()}…` : text
+}
+
+function personName(prop: IcalProperty | null | undefined): string {
+  if (!prop) return ''
+  const cn = prop.getParameter('cn')?.trim()
+  if (cn) return cn
+  return String(prop.getFirstValue() ?? '').replace(/^mailto:/i, '').trim()
+}
+
+function attendeeStatus(raw: string | undefined): AttendeeStatus {
+  switch ((raw ?? '').toUpperCase()) {
+    case 'ACCEPTED':
+      return 'accepted'
+    case 'DECLINED':
+      return 'declined'
+    case 'TENTATIVE':
+      return 'tentative'
+    default:
+      return 'needs-action'
+  }
+}
+
+function eventDetails(item: IcalEvent) {
+  const attendees = (item.attendees ?? [])
+    .map((a) => ({ name: personName(a), status: attendeeStatus(a.getParameter('partstat')) }))
+    .filter((a) => a.name)
+    .slice(0, MAX_ATTENDEES)
+  const conference = String(item.component.getFirstPropertyValue('x-google-conference') ?? '').trim()
+  return {
+    description: toPlainText(item.description ?? ''),
+    organizer: personName(item.component.getFirstProperty('organizer')),
+    attendees,
+    conference: /^https:\/\//i.test(conference) ? conference : '',
+    // A moved occurrence (exception) is still part of a repeating series.
+    recurring: item.isRecurring() || item.isRecurrenceException(),
+  }
 }
 
 function toEvent(
@@ -54,7 +146,16 @@ function toEvent(
   let end = allDay ? endDate.toString().slice(0, 10) : endDate.toJSDate().toISOString()
   if (allDay && end <= start) end = addDays(start, 1)
   if (!allDay && end < start) end = start
-  return { title: item.summary?.trim() || '(No title)', location: item.location?.trim() ?? '', calendar, calendarIndex, allDay, start, end }
+  return {
+    title: item.summary?.trim() || '(No title)',
+    location: item.location?.trim() ?? '',
+    calendar,
+    calendarIndex,
+    allDay,
+    start,
+    end,
+    ...eventDetails(item),
+  }
 }
 
 /** Days (keys) an event covers, as seen in `timeZone`. */
@@ -71,19 +172,22 @@ function sortKey(event: CalendarEvent): string {
   return event.allDay ? `0${event.start}` : `1${event.start}`
 }
 
+/** How far ahead the calendar can be browsed, in days. */
+export const MAX_DAY_OFFSET = 90
+
 /**
- * Expand the given ICS feeds (including recurring events) into `dayCount` days
- * starting with the day containing `now` in `timeZone`.
+ * Expand the given ICS feeds (including recurring events) into `dayCount` days, starting
+ * `startOffset` days after the day containing `now` in `timeZone` (0 = today).
  */
-export function buildAgenda(feeds: string[], now: Date, timeZone: string, dayCount = 3): CalendarDay[] {
-  const firstDay = dayKey(now, timeZone)
+export function buildAgenda(feeds: string[], now: Date, timeZone: string, dayCount = 3, startOffset = 0): CalendarDay[] {
+  const firstDay = addDays(dayKey(now, timeZone), startOffset)
   const days: CalendarDay[] = Array.from({ length: dayCount }, (_, i) => ({ date: addDays(firstDay, i), events: [] }))
   const lastDay = days[days.length - 1].date
 
   // Query a generous window; exact day membership is decided per time zone below.
   const DAY = 24 * 60 * 60 * 1000
-  const after = new Date(now.getTime() - 2 * DAY)
-  const before = new Date(now.getTime() + (dayCount + 2) * DAY)
+  const after = new Date(now.getTime() + (startOffset - 2) * DAY)
+  const before = new Date(now.getTime() + (startOffset + dayCount + 2) * DAY)
 
   feeds.forEach((ics, calendarIndex) => {
     const calendar = calendarName(ics, calendarIndex)
