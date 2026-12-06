@@ -28,7 +28,7 @@ export default function Dashboard({ config, visible, onShowPhotos, weatherCity, 
         <Weather config={config} city={weatherCity} onCityChange={onWeatherCityChange} session={session} isWakingTap={isWakingTap} />
       </div>
       <div className="dash-right">
-        <Agenda />
+        <Agenda session={session} isWakingTap={isWakingTap} />
       </div>
       <button type="button" className="photos-button" onClick={onShowPhotos}>
         Show photos

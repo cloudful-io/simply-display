@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildAgenda } from '@/lib/calendar'
+import { buildAgenda, toPlainText } from '@/lib/calendar'
 
 const ics = (body: string, name = 'Family') => `BEGIN:VCALENDAR
 VERSION:2.0
@@ -40,6 +40,18 @@ describe('buildAgenda', () => {
     const days = buildAgenda([ics('')], now, tz)
     expect(days.map((d) => d.date)).toEqual(['2026-12-05', '2026-12-06', '2026-12-07'])
     expect(days.every((d) => d.events.length === 0)).toBe(true)
+  })
+
+  it('starts later when given a day offset, expanding repeats that far out', () => {
+    const feed = ics(
+      [
+        event('r', 'DTSTART;TZID=America/New_York:20240101T080000\nDTEND;TZID=America/New_York:20240101T083000\nRRULE:FREQ=DAILY\nSUMMARY:Walk'),
+        event('n', 'DTSTART;TZID=America/New_York:20270103T190000\nDTEND;TZID=America/New_York:20270103T200000\nSUMMARY:New year dinner'),
+      ].join('\n'),
+    )
+    const days = buildAgenda([feed], now, tz, 3, 28)
+    expect(days.map((d) => d.date)).toEqual(['2027-01-02', '2027-01-03', '2027-01-04'])
+    expect(days.map((d) => d.events.map((e) => e.title))).toEqual([['Walk'], ['Walk', 'New year dinner'], ['Walk']])
   })
 
   it('places timed events by local day and excludes days outside the window', () => {
@@ -107,5 +119,83 @@ describe('buildAgenda', () => {
       ['Earlier', 'Home', 1],
       ['Later', 'Work', 0],
     ])
+  })
+})
+
+describe('event details', () => {
+  it('includes notes, organizer, guests, video link and repeat flag', () => {
+    const feed = ics(
+      event(
+        'meet',
+        [
+          'DTSTART;TZID=America/New_York:20261205T140000',
+          'DTEND;TZID=America/New_York:20261205T150000',
+          'RRULE:FREQ=WEEKLY',
+          'SUMMARY:Planning',
+          'DESCRIPTION:Agenda:<br>1. Budget<br><a href="https://example.com/doc">Plan doc</a> &amp\; more',
+          'ORGANIZER;CN=Sam Lee:mailto:sam@example.com',
+          'ATTENDEE;PARTSTAT=ACCEPTED;CN=Sam Lee:mailto:sam@example.com',
+          'ATTENDEE;PARTSTAT=DECLINED;CN=Alex Kim:mailto:alex@example.com',
+          'ATTENDEE;PARTSTAT=TENTATIVE:mailto:jo@example.com',
+          'ATTENDEE:mailto:pat@example.com',
+          'X-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij',
+        ].join('\n'),
+      ),
+    )
+    const [planning] = buildAgenda([feed], now, tz)[0].events
+    expect(planning).toMatchObject({
+      title: 'Planning',
+      description: 'Agenda:\n1. Budget\nPlan doc (https://example.com/doc) & more',
+      organizer: 'Sam Lee',
+      attendees: [
+        { name: 'Sam Lee', status: 'accepted' },
+        { name: 'Alex Kim', status: 'declined' },
+        { name: 'jo@example.com', status: 'tentative' },
+        { name: 'pat@example.com', status: 'needs-action' },
+      ],
+      conference: 'https://meet.google.com/abc-defg-hij',
+      recurring: true,
+    })
+  })
+
+  it('leaves details empty when the feed has none', () => {
+    const feed = ics(event('plain', 'DTSTART:20261205T150000Z\nDTEND:20261205T160000Z\nSUMMARY:Plain'))
+    expect(buildAgenda([feed], now, tz)[0].events[0]).toMatchObject({
+      description: '',
+      organizer: '',
+      attendees: [],
+      conference: '',
+      recurring: false,
+    })
+  })
+
+  it('marks a moved occurrence as part of a series', () => {
+    const feed = ics(
+      [
+        event('r', 'DTSTART;TZID=America/New_York:20261201T080000\nDTEND;TZID=America/New_York:20261201T083000\nRRULE:FREQ=DAILY\nSUMMARY:Walk'),
+        event('r', 'RECURRENCE-ID;TZID=America/New_York:20261207T080000\nDTSTART;TZID=America/New_York:20261207T100000\nDTEND;TZID=America/New_York:20261207T103000\nSUMMARY:Late walk'),
+      ].join('\n'),
+    )
+    expect(buildAgenda([feed], now, tz)[2].events[0]).toMatchObject({ title: 'Late walk', recurring: true })
+  })
+
+  it('ignores a video link that is not https', () => {
+    const feed = ics(event('x', 'DTSTART:20261205T150000Z\nDTEND:20261205T160000Z\nSUMMARY:X\nX-GOOGLE-CONFERENCE:javascript:alert(1)'))
+    expect(buildAgenda([feed], now, tz)[0].events[0].conference).toBe('')
+  })
+})
+
+describe('toPlainText', () => {
+  it('flattens Google’s HTML notes to text', () => {
+    expect(toPlainText('<p>Hi</p><ul><li>One</li><li>Two</li></ul>')).toBe('Hi\n\n• One\n• Two')
+    expect(toPlainText('<b>Bold</b> &lt;tag&gt; &#39;q&#39; &#x2713; &nbsp;x')).toBe("Bold <tag> 'q' ✓  x")
+    expect(toPlainText('<a href="https://a.com">https://a.com</a>')).toBe('https://a.com')
+  })
+
+  it('keeps plain text, tidies blank lines and caps length', () => {
+    expect(toPlainText('Line 1\r\n\r\n\r\n\r\nLine 2   ')).toBe('Line 1\n\nLine 2')
+    const long = toPlainText('x'.repeat(5000))
+    expect(long.length).toBe(4001)
+    expect(long.endsWith('…')).toBe(true)
   })
 })
