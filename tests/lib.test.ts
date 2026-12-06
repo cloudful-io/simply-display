@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { authMode, isValidCookie, isValidToken, tokenDigest } from '@/lib/auth'
 import { calendarUrls, readClientConfig } from '@/lib/config'
 import { addDays, dayKey, isValidTimeZone } from '@/lib/dates'
-import { describeWeatherCode, parseForecast } from '@/lib/weather'
+import { describeWeatherCode, formatPlaceName, parseForecast, reverseGeocodeUrl } from '@/lib/weather'
 
 const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv
 
@@ -69,5 +69,49 @@ describe('weather', () => {
     })
     expect(forecast.current).toMatchObject({ temperature: 41.2, isDay: true, code: 3 })
     expect(forecast.daily).toEqual([{ date: '2026-12-05', code: 61, high: 44, low: 33, precipitation: 0 }])
+  })
+})
+
+describe('place names', () => {
+  it('uses short state codes in the US, Canada and Australia', () => {
+    expect(formatPlaceName({ city: 'New York City', locality: 'Manhattan', principalSubdivision: 'New York', principalSubdivisionCode: 'US-NY', countryCode: 'US' })).toBe('New York City, NY')
+    expect(formatPlaceName({ city: 'Toronto', principalSubdivision: 'Ontario', principalSubdivisionCode: 'CA-ON', countryCode: 'CA' })).toBe('Toronto, ON')
+  })
+
+  it('uses the region name elsewhere', () => {
+    expect(formatPlaceName({ city: 'London', principalSubdivision: 'England', principalSubdivisionCode: 'GB-ENG', countryCode: 'GB' })).toBe('London, England')
+  })
+
+  it('falls back to locality, then region, then nothing', () => {
+    expect(formatPlaceName({ city: '', locality: 'Smallville', principalSubdivision: 'Kansas', principalSubdivisionCode: 'US-KS', countryCode: 'US' })).toBe('Smallville, KS')
+    expect(formatPlaceName({ city: '', locality: '', principalSubdivision: 'Nunavut', countryCode: 'XX' })).toBe('Nunavut')
+    expect(formatPlaceName({ city: 'Singapore', principalSubdivision: 'Singapore', countryCode: 'SG' })).toBe('Singapore')
+    expect(formatPlaceName({})).toBe('')
+  })
+
+  it('uses the town, not the metro area, outside city limits', () => {
+    const admin = (...names: string[]) => ({ administrative: names.map((name) => ({ name })) })
+    // Real responses (trimmed) from the lookup service.
+    expect(
+      formatPlaceName({ city: 'Washington', locality: 'Great Falls', principalSubdivisionCode: 'US-VA', countryCode: 'US', localityInfo: admin('United States of America', 'Virginia', 'Fairfax County') }),
+    ).toBe('Great Falls, VA')
+    expect(
+      formatPlaceName({ city: 'Washington', locality: 'Arlington', principalSubdivisionCode: 'US-VA', countryCode: 'US', localityInfo: admin('United States of America', 'Virginia', 'Arlington County') }),
+    ).toBe('Arlington, VA')
+    expect(
+      formatPlaceName({ city: 'New York City', locality: 'Brooklyn', principalSubdivisionCode: 'US-NY', countryCode: 'US', localityInfo: admin('United States of America', 'New York', 'New York City', 'Kings County', 'Brooklyn') }),
+    ).toBe('New York City, NY')
+    expect(
+      formatPlaceName({ city: 'Austin', locality: 'Austin', principalSubdivisionCode: 'US-TX', countryCode: 'US', localityInfo: admin('United States of America', 'Texas', 'Travis County', 'Austin') }),
+    ).toBe('Austin, TX')
+    expect(
+      formatPlaceName({ city: 'Washington', locality: 'Golden Triangle', principalSubdivisionCode: 'US-DC', countryCode: 'US', localityInfo: admin('United States of America', 'District of Columbia', 'Ward 2') }),
+    ).toBe('Washington, DC')
+  })
+
+  it('rounds coordinates in the lookup URL', () => {
+    const url = new URL(reverseGeocodeUrl(40.712776, -74.005974))
+    expect(url.searchParams.get('latitude')).toBe('40.71')
+    expect(url.searchParams.get('longitude')).toBe('-74.01')
   })
 })

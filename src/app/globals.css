@@ -45,6 +45,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .dash-time { font-size: 5.5rem; font-weight: 200; line-height: 1; letter-spacing: -0.02em; }
 .dash-date { font-size: 1.4rem; color: var(--muted); margin-top: 8px; }
 
+.weather-place { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
 .weather-now { display: flex; align-items: center; gap: 20px; }
 .weather-icon { font-size: 4.5rem; line-height: 1; }
 .weather-temp { font-size: 4rem; font-weight: 300; line-height: 1; }

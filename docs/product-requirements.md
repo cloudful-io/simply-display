@@ -34,6 +34,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Priority:** Must
 - **Acceptance criteria:**
   - [x] Uses the tablet's location; falls back to the last known location, then to `FALLBACK_LATITUDE`/`FALLBACK_LONGITUDE`.
+  - [x] Shows the town name (e.g. "Great Falls, VA"), or `FALLBACK_LOCATION_NAME` when set.
   - [x] Shows current conditions and a 3-day forecast (high/low, chance of rain), refreshed every 15 minutes, in `TEMPERATURE_UNIT`.
 
 ### PR-4: Three-day agenda

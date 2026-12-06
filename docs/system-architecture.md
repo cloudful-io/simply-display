@@ -12,6 +12,7 @@ A single Next.js application: a client-side display (slideshow + dashboard) and 
 | Google Photos shared album page | Server fetches it to list photo URLs; the browser loads images from `lh3.googleusercontent.com` |
 | Google Calendar secret ICS feeds | Server fetches and expands them |
 | Open-Meteo | Browser fetches the forecast directly (no API key) |
+| BigDataCloud reverse geocoding | Browser looks up the town name for the location, rounded to ~1 km (no API key) |
 
 ```mermaid
 flowchart LR
@@ -19,6 +20,7 @@ flowchart LR
   S --> GP[Google Photos share page]
   S --> GC[Google Calendar ICS]
   T --> OM[Open-Meteo]
+  T --> BDC[BigDataCloud reverse geocoding]
   T --> IMG[lh3.googleusercontent.com images]
 ```
 
