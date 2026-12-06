@@ -1,0 +1,33 @@
+'use client'
+
+import type { ClientConfig } from '@/lib/config'
+import Weather from './Weather'
+import Agenda from './Agenda'
+import { useNow } from './hooks'
+
+interface Props {
+  config: ClientConfig
+  visible: boolean
+  onShowPhotos: () => void
+}
+
+export default function Dashboard({ config, visible, onShowPhotos }: Props) {
+  const now = useNow(1000)
+  return (
+    <section className="dashboard" aria-hidden={!visible}>
+      <div className="dash-left">
+        <header className="dash-clock">
+          <div className="dash-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+          <div className="dash-date">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+        </header>
+        <Weather config={config} />
+      </div>
+      <div className="dash-right">
+        <Agenda />
+      </div>
+      <button type="button" className="photos-button" onClick={onShowPhotos}>
+        Show photos
+      </button>
+    </section>
+  )
+}

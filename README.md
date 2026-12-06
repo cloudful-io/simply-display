@@ -1,36 +1,38 @@
-# Agentic Project Template
+# Simply Display
 
-A starter repository for projects that use role-based agents and approved project documentation to guide implementation.
+An always-on web page for a tablet. When idle it shows a slideshow from a Google Photos album; tap it to see the local weather and your Google Calendar for today, tomorrow and the day after. It returns to the photos after a minute without touches.
 
-## Included
+## Setup
 
-- Agent definitions in `.agents/agents/` for planning, issue creation, implementation, and content work.
-- Project guidance in `AGENTS.md` and `docs/development.md`.
-- Reusable documentation templates in `docs/templates/`.
-- GitHub issue forms in `.github/ISSUE_TEMPLATE/`.
+1. **Photo album.** In Google Photos open the album → **Share** → **Create link** (link sharing on). Copy the `https://photos.app.goo.gl/…` link.
+2. **Calendar.** In Google Calendar on the web: **Settings** → pick the calendar → **Integrate calendar** → copy **Secret address in iCal format**. Repeat for each calendar you want; join them with commas.
+3. **Access token.** Make a long random string, e.g. `openssl rand -hex 24`.
+4. Copy `.env.example` to `.env.local` and fill it in (or set the same variables on your host).
 
-## Start a project from this template
+```bash
+npm install
+```
 
-1. Create a repository from this template in GitHub, or copy the repository contents.
-2. Replace the starter product requirements in `docs/product-requirements.md` with the project's approved requirements.
-3. Fill in `docs/system-architecture.md` and `docs/package-api.md` as those decisions are made.
-4. Update `docs/development.md` with the project's commands and workflow.
-5. Review each agent in `.agents/agents/` and adjust its responsibilities and available tools for the target environment.
-6. Create feature documents from `docs/templates/feature.md` and implementation plans from `docs/templates/implementation-plan.md`.
-7. Remove sections and files that do not apply to the project.
+```bash
+npm run dev
+```
 
-The documents under `docs/templates/` are starting points, not requirements. Keep only the contracts the project needs, and record unresolved decisions instead of treating guesses as approved behavior.
+## Deploy (Vercel)
 
-## Enable GitHub template use
+1. Push this repository to GitHub and import it in Vercel.
+2. Add the environment variables from `.env.example` (at least `ACCESS_TOKEN`, `GOOGLE_PHOTOS_ALBUM_URL`, `GOOGLE_CALENDAR_ICS_URLS`).
+3. Deploy, open the site on the tablet, enter the access token once.
 
-After pushing this project to GitHub, open **Settings → General → Template repository** and enable **Template repository**. Users can then create new repositories from it with **Use this template**.
+## On the tablet
 
-## Agent workflow
+- Allow location access when asked (or set `FALLBACK_LATITUDE`/`FALLBACK_LONGITUDE`).
+- Add it to the home screen ("Add to Home Screen") for a full-screen app.
+- Turn off auto-lock / screen timeout, and keep the tablet on power. The page also requests a screen wake lock where supported.
+- For a dedicated kiosk: iPad **Guided Access**, or an Android kiosk browser such as Fully Kiosk.
 
-1. Approve product requirements.
-2. Ask the Planner agent to analyze a feature and prepare documentation plus an implementation plan.
-3. Review and approve that plan.
-4. Ask the Issue Creator agent to map approved implementation units to GitHub Issues.
-5. Assign each Issue to the Implementer agent.
+## Limits
 
-Agents must follow `AGENTS.md`, `docs/development.md`, and the assigned Issue. The plan and Issue acceptance criteria are the scope for implementation.
+- Google no longer lets apps read your albums through its API, so the app reads the public share page. Google could change that page and break the slideshow; anyone with the album link can see the photos. Only about the first 300 photos of a large album are used.
+- The secret calendar address gives read access to that calendar: keep it private and reset it in Google Calendar settings if it leaks.
+
+See `docs/` for requirements and architecture.

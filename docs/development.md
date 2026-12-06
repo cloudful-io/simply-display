@@ -13,9 +13,9 @@
 
 ## Project commands
 
-<!-- Record the actual commands for this project. Remove commands that do not apply. -->
-
-- Lint:
-- Typecheck:
-- Tests:
-- Build:
+- Install: `npm install`
+- Dev server: `npm run dev` (http://localhost:3000; auth is off in development when `ACCESS_TOKEN` is unset)
+- Lint: `npm run lint`
+- Typecheck: `npm run typecheck`
+- Tests: `npm test`
+- Build: `npm run build`
