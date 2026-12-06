@@ -48,7 +48,7 @@ flowchart LR
 | --- | --- |
 | `Display` | Switches between slideshow and dashboard; idle timer; wake lock; the "session" counter and waking-tap guard (see flows) |
 | `Slideshow` | Shuffled cross-fading photos sized to the screen, clock overlay |
-| `Dashboard` | Clock, weather card, calendar, "Show photos" |
+| `Dashboard` | Clock, weather card, calendar; a tap on the background (outside cards, calendar column, controls and pop-ups) returns to photos |
 | `Weather` | Location, town name, forecast polling, ad hoc city; opens `CitySearch` and `HourlyDetail` |
 | `CitySearch` | Debounced (300 ms, 2+ characters) city search, 8 results |
 | `HourlyDetail`, `HourlyChart` | 72-hour view in 24-hour pages; temperature, precipitation and wind charts as hand-drawn SVG; tap/drag and keyboard readout; table view |
@@ -98,7 +98,7 @@ flowchart LR
 ### Dashboard state and resets
 
 - `Display` keeps a session counter that increases each time the display returns to photos. Pop-ups (city search, hourly view, event details) and calendar paging record the session they were opened in, and only show while it's current. So returning to photos resets everything without effects that reset state.
-- `Display` also exposes `isWakingTap()`, which is true for 600 ms after the dashboard appears. "Show photos", the weather card and calendar events ignore taps during that time.
+- `Display` also exposes `isWakingTap()`, which is true for 600 ms after the dashboard appears. The dashboard background, the weather card and calendar events ignore taps during that time.
 - Pop-ups sit outside the cards in the page structure, so tapping a pop-up's backdrop doesn't count as a tap on the card underneath.
 
 ## Technology choices

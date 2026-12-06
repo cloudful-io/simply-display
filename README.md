@@ -1,6 +1,6 @@
 # Simply Display
 
-An always-on web page for a tablet. When idle it shows a slideshow from a Google Photos album; tap it to see the local weather and your Google Calendar. It returns to the photos after a minute without touches.
+An always-on web page for a tablet. When idle it shows a slideshow from a Google Photos album; tap it to see the local weather and your Google Calendar. Tap outside the cards to go back to the photos; it also returns on its own after a minute without touches.
 
 On the dashboard:
 

@@ -39,7 +39,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Acceptance criteria:**
   - [x] Any touch, key or scroll opens the dashboard.
   - [x] The tap that wakes the dashboard doesn't also press anything on it.
-  - [x] The dashboard returns to the slideshow after `IDLE_SECONDS` (default 60) without interaction, or on "Show photos".
+  - [x] The dashboard returns to the slideshow after `IDLE_SECONDS` (default 60) without interaction, or when you tap the background (anywhere outside the cards, the calendar column and pop-ups).
   - [x] Returning to the slideshow resets the dashboard: pop-ups close, a searched city goes back to the tablet's location, and the calendar goes back to today.
   - [x] Each card has a header icon: weather (or a pin for a searched city) and a calendar page showing the day's date.
 
