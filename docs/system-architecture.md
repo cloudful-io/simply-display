@@ -48,7 +48,7 @@ flowchart LR
 | --- | --- |
 | `Display` | Switches between slideshow and dashboard; idle timer; wake lock; the "session" counter and waking-tap guard (see flows) |
 | `Slideshow` | Shuffled cross-fading photos sized to the screen, clock overlay |
-| `Dashboard` | Clock, weather card, calendar; a tap on the background (outside cards, calendar column, controls and pop-ups) returns to photos |
+| `Dashboard` | Clock, weather card, calendar, photos hint icon; a tap on the background (outside cards, calendar column, controls and pop-ups) returns to photos |
 | `Weather` | Location, town name, forecast polling, ad hoc city; opens `CitySearch` and `HourlyDetail` |
 | `CitySearch` | Debounced (300 ms, 2+ characters) city search, 8 results |
 | `HourlyDetail`, `HourlyChart` | 72-hour view in 24-hour pages; temperature, precipitation and wind charts as hand-drawn SVG; tap/drag and keyboard readout; table view |

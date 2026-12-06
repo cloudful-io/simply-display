@@ -181,3 +181,14 @@ export function NotesIcon({ className }: { className?: string }) {
     </svg>
   )
 }
+
+/** Framed landscape: a photo. */
+export function PhotosIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <circle cx="9" cy="9.5" r="1.8" />
+      <path d="M3.5 17.5l5-5 4 4 2.5-2.5 5.5 5.5" />
+    </svg>
+  )
+}
