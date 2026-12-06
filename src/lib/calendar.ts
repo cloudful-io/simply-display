@@ -257,11 +257,14 @@ export function isAllowedCalendarUrl(raw: string): boolean {
   }
 }
 
+/** A stalled feed counts as failed after this long, so the others aren't held up. */
+const FEED_TIMEOUT_MS = 10_000
+
 /** Fetch every feed; one that fails comes back as `null` so the others still show. */
 export async function fetchFeeds(urls: string[]): Promise<(string | null)[]> {
   const results = await Promise.allSettled(
     urls.map(async (url, i) => {
-      const res = await fetch(url, { cache: 'no-store' })
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(FEED_TIMEOUT_MS) })
       if (!res.ok) throw new Error(`Calendar ${i + 1} request failed with status ${res.status}`)
       return res.text()
     }),

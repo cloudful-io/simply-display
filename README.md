@@ -11,7 +11,7 @@ On the dashboard:
 
 1. **Photo album.** In Google Photos open the album → **Share** → **Create link** (link sharing on). Copy the `https://photos.app.goo.gl/…` link.
 2. **Calendar.** In Google Calendar on the web: **Settings** → pick the calendar → **Integrate calendar** → copy **Secret address in iCal format**. Repeat for each calendar you want; join them with commas.
-3. **Access token.** Make a long random string, e.g. `openssl rand -hex 24`.
+3. **Access token.** Make a long random string, e.g. `openssl rand -hex 24`. The app refuses tokens under 24 characters.
 4. Copy `.env.example` to `.env.local` and fill it in (or set the same variables on your host).
 
 ```bash

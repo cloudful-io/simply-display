@@ -15,10 +15,26 @@ function constantTimeEqual(a: string, b: string): boolean {
 
 export type AuthMode = 'open' | 'locked' | 'misconfigured'
 
-/** Without ACCESS_TOKEN the app is open in development and refuses everything in production. */
+/** Short enough to guess with no attempt limit; `openssl rand -hex 24` gives 48. */
+export const MIN_TOKEN_LENGTH = 24
+/** The placeholder once shipped in .env.example; it's public, so it never counts as a token. */
+const KNOWN_PLACEHOLDERS = new Set(['change-me-to-a-long-random-string'])
+
+/**
+ * Without ACCESS_TOKEN the app is open in development and refuses everything in production.
+ * A token that is too short or a known placeholder is refused in every environment.
+ */
 export function authMode(env: NodeJS.ProcessEnv = process.env): AuthMode {
-  if (env.ACCESS_TOKEN) return 'locked'
+  const token = env.ACCESS_TOKEN
+  if (token) return token.length < MIN_TOKEN_LENGTH || KNOWN_PLACEHOLDERS.has(token) ? 'misconfigured' : 'locked'
   return env.NODE_ENV === 'production' ? 'misconfigured' : 'open'
+}
+
+/** Pages and files anyone may load: matched exactly, so a new route can't become public by its name. */
+const PUBLIC_PATHS = new Set(['/login', '/api/login', '/favicon.ico', '/manifest.webmanifest', '/icon.svg'])
+
+export function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.has(pathname)
 }
 
 export async function isValidCookie(cookie: string | undefined, accessToken: string): Promise<boolean> {

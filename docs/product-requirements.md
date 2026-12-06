@@ -69,6 +69,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Acceptance criteria:**
   - [x] In production every page and API requires a cookie set by entering `ACCESS_TOKEN` once on `/login`; the cookie lasts 400 days.
   - [x] Production without `ACCESS_TOKEN` refuses all requests. In development, an unset token leaves the app open.
+  - [x] A token under 24 characters, or the old example placeholder, is refused in every environment.
 
 ## Quality requirements
 

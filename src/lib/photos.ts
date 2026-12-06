@@ -34,11 +34,17 @@ export function isAllowedAlbumUrl(raw: string): boolean {
 }
 
 const CACHE_MS = 60 * 60 * 1000
+const ALBUM_TIMEOUT_MS = 10_000
 let cache: { albumUrl: string; at: number; photos: Photo[] } | null = null
 
 export async function fetchAlbumPhotos(albumUrl: string, now = Date.now()): Promise<Photo[]> {
   if (cache && cache.albumUrl === albumUrl && now - cache.at < CACHE_MS) return cache.photos
-  const res = await fetch(albumUrl, { redirect: 'follow', headers: { 'Accept-Language': 'en' }, cache: 'no-store' })
+  const res = await fetch(albumUrl, {
+    redirect: 'follow',
+    headers: { 'Accept-Language': 'en' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(ALBUM_TIMEOUT_MS),
+  })
   if (!res.ok) throw new Error(`Album request failed with status ${res.status}`)
   const photos = parseAlbumHtml(await res.text())
   if (photos.length === 0) throw new Error('No photos found. Is the album shared by link?')
