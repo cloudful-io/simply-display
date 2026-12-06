@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { ClientConfig } from '@/lib/config'
-import { describeWeatherCode, fetchForecast, fetchPlaceName } from '@/lib/weather'
+import { describeWeatherCode, fetchForecast, fetchPlaceName, type CitySearchResult, type Forecast } from '@/lib/weather'
 import { usePolling } from './hooks'
-import { WeatherIcon } from './icons'
+import { LocationIcon, SearchIcon, WeatherIcon } from './icons'
+import CitySearch from './CitySearch'
 
 interface Place {
   latitude: number
@@ -79,27 +80,72 @@ function usePlaceName(place: Place | null): string {
   return looked?.key === key ? looked.name : ''
 }
 
-export default function Weather({ config }: { config: ClientConfig }) {
+interface Props {
+  config: ClientConfig
+  /** A city picked with the search, shown instead of the tablet's location; null for the tablet's location. */
+  city: CitySearchResult | null
+  onCityChange: (city: CitySearchResult | null) => void
+}
+
+export default function Weather({ config, city, onCityChange }: Props) {
   const { place, error: locationError } = useLocation(config.fallbackLocation)
   const placeName = usePlaceName(place)
+  const [searching, setSearching] = useState(false)
+
+  const target = city ?? place
+  const latitude = target?.latitude
+  const longitude = target?.longitude
+  const targetKey = target ? `${latitude},${longitude}` : ''
   const load = useCallback(
-    () => fetchForecast(place!.latitude, place!.longitude, config.temperatureUnit),
-    [place, config.temperatureUnit],
+    async (): Promise<{ key: string; forecast: Forecast }> => ({
+      key: `${latitude},${longitude}`,
+      forecast: await fetchForecast(latitude!, longitude!, config.temperatureUnit),
+    }),
+    [latitude, longitude, config.temperatureUnit],
   )
-  const { data: forecast, error } = usePolling(place ? load : null, 15 * 60 * 1000)
+  const { data, error } = usePolling(target ? load : null, 15 * 60 * 1000)
+  // Ignore the previous place's forecast while the new one loads.
+  const forecast = data?.key === targetKey ? data.forecast : null
   const windUnit = config.temperatureUnit === 'fahrenheit' ? 'mph' : 'km/h'
+  const title = city ? city.name : placeName || 'Weather'
 
-  if (!forecast) {
-    return <div className="weather card muted">{locationError ?? error ?? 'Loading weather…'}</div>
-  }
-
-  const now = describeWeatherCode(forecast.current.code, forecast.current.isDay)
   return (
     <div className="weather card">
-      <h2 className="card-title">
-        <WeatherIcon className="card-icon" />
-        {placeName || 'Weather'}
-      </h2>
+      <div className="card-title weather-title">
+        {city ? <LocationIcon className="card-icon" /> : <WeatherIcon className="card-icon" />}
+        <h2>{title}</h2>
+        {city ? (
+          <button type="button" className="chip" onClick={() => onCityChange(null)}>
+            My location
+          </button>
+        ) : null}
+        <button type="button" className="icon-button" aria-label="Search weather for a city" onClick={() => setSearching(true)}>
+          <SearchIcon />
+        </button>
+      </div>
+      {forecast ? (
+        <ForecastView forecast={forecast} windUnit={windUnit} />
+      ) : (
+        <p className="muted weather-status">{(city ? null : locationError) ?? error ?? 'Loading weather…'}</p>
+      )}
+      {forecast && error ? <div className="stale">Weather may be out of date</div> : null}
+      {searching ? (
+        <CitySearch
+          onClose={() => setSearching(false)}
+          onSelect={(result) => {
+            setSearching(false)
+            onCityChange(result)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function ForecastView({ forecast, windUnit }: { forecast: Forecast; windUnit: string }) {
+  const now = describeWeatherCode(forecast.current.code, forecast.current.isDay)
+  return (
+    <>
       <div className="weather-now">
         <span className="weather-icon" aria-hidden>
           {now.icon}
@@ -135,7 +181,6 @@ export default function Weather({ config }: { config: ClientConfig }) {
           )
         })}
       </ul>
-      {error ? <div className="stale">Weather may be out of date</div> : null}
-    </div>
+    </>
   )
 }

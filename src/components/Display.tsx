@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ClientConfig } from '@/lib/config'
+import type { CitySearchResult } from '@/lib/weather'
 import Slideshow from './Slideshow'
 import Dashboard from './Dashboard'
 import { useWakeLock } from './hooks'
@@ -10,6 +11,8 @@ type Mode = 'photos' | 'dashboard'
 
 export default function Display({ config }: { config: ClientConfig }) {
   const [mode, setMode] = useState<Mode>('photos')
+  // A city searched on the dashboard is temporary: going back to photos returns to the tablet's location.
+  const [weatherCity, setWeatherCity] = useState<CitySearchResult | null>(null)
   const idleTimer = useRef<number | undefined>(undefined)
   const shownAt = useRef(0)
   useWakeLock()
@@ -17,6 +20,7 @@ export default function Display({ config }: { config: ClientConfig }) {
   const showPhotos = useCallback(() => {
     window.clearTimeout(idleTimer.current)
     setMode('photos')
+    setWeatherCity(null)
   }, [])
 
   const engage = useCallback(() => {
@@ -25,8 +29,8 @@ export default function Display({ config }: { config: ClientConfig }) {
       return 'dashboard'
     })
     window.clearTimeout(idleTimer.current)
-    idleTimer.current = window.setTimeout(() => setMode('photos'), config.idleSeconds * 1000)
-  }, [config.idleSeconds])
+    idleTimer.current = window.setTimeout(showPhotos, config.idleSeconds * 1000)
+  }, [config.idleSeconds, showPhotos])
 
   useEffect(() => {
     const events = ['pointerdown', 'keydown', 'wheel'] as const
@@ -45,7 +49,13 @@ export default function Display({ config }: { config: ClientConfig }) {
   return (
     <main className="display" data-mode={mode}>
       <Slideshow slideSeconds={config.slideSeconds} />
-      <Dashboard config={config} visible={mode === 'dashboard'} onShowPhotos={requestPhotos} />
+      <Dashboard
+        config={config}
+        visible={mode === 'dashboard'}
+        onShowPhotos={requestPhotos}
+        weatherCity={weatherCity}
+        onWeatherCityChange={setWeatherCity}
+      />
     </main>
   )
 }

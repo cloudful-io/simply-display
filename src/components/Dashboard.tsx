@@ -1,6 +1,7 @@
 'use client'
 
 import type { ClientConfig } from '@/lib/config'
+import type { CitySearchResult } from '@/lib/weather'
 import Weather from './Weather'
 import Agenda from './Agenda'
 import { useNow } from './hooks'
@@ -9,9 +10,11 @@ interface Props {
   config: ClientConfig
   visible: boolean
   onShowPhotos: () => void
+  weatherCity: CitySearchResult | null
+  onWeatherCityChange: (city: CitySearchResult | null) => void
 }
 
-export default function Dashboard({ config, visible, onShowPhotos }: Props) {
+export default function Dashboard({ config, visible, onShowPhotos, weatherCity, onWeatherCityChange }: Props) {
   const now = useNow(1000)
   return (
     <section className="dashboard" aria-hidden={!visible}>
@@ -20,7 +23,7 @@ export default function Dashboard({ config, visible, onShowPhotos }: Props) {
           <div className="dash-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
           <div className="dash-date">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         </header>
-        <Weather config={config} />
+        <Weather config={config} city={weatherCity} onCityChange={onWeatherCityChange} />
       </div>
       <div className="dash-right">
         <Agenda />
