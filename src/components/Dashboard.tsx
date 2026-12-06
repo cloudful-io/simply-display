@@ -6,6 +6,7 @@ import type { CitySearchResult } from '@/lib/weather'
 import Weather from './Weather'
 import Agenda from './Agenda'
 import { useNow } from './hooks'
+import { PhotosIcon } from './icons'
 
 interface Props {
   config: ClientConfig
@@ -39,7 +40,9 @@ export default function Dashboard({ config, visible, onShowPhotos, weatherCity, 
       <div className="dash-right">
         <Agenda session={session} isWakingTap={isWakingTap} />
       </div>
-      <p className="photos-hint">Tap outside the cards for photos</p>
+      <div className="photos-hint" role="img" aria-label="Tap outside the cards for photos">
+        <PhotosIcon />
+      </div>
     </section>
   )
 }
