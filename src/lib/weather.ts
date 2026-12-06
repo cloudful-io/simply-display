@@ -22,9 +22,27 @@ export function describeWeatherCode(code: number, isDay = true): WeatherInfo {
   return { label: 'Unknown', icon: '🌡️' }
 }
 
+export interface HourlyPoint {
+  /** Local time at the forecast location, "YYYY-MM-DDTHH:mm". */
+  time: string
+  temperature: number
+  code: number
+  isDay: boolean
+  /** Chance of precipitation, 0-100. */
+  precipChance: number
+  /** Precipitation amount in the forecast's precipitation unit (inch or mm). */
+  precipAmount: number
+  wind: number
+  gusts: number
+  /** Direction the wind comes from, degrees clockwise from north. */
+  windDirection: number
+}
+
 export interface Forecast {
   current: { temperature: number; feelsLike: number; humidity: number; wind: number; code: number; isDay: boolean }
   daily: { date: string; code: number; high: number; low: number; precipitation: number }[]
+  /** The next 72 hours, starting with the current hour. */
+  hourly: HourlyPoint[]
 }
 
 interface OpenMeteoResponse {
@@ -43,6 +61,17 @@ interface OpenMeteoResponse {
     temperature_2m_min: number[]
     precipitation_probability_max: (number | null)[]
   }
+  hourly?: {
+    time: string[]
+    temperature_2m: number[]
+    weather_code: number[]
+    is_day: number[]
+    precipitation_probability: (number | null)[]
+    precipitation: (number | null)[]
+    wind_speed_10m: number[]
+    wind_gusts_10m: (number | null)[]
+    wind_direction_10m: (number | null)[]
+  }
 }
 
 export function forecastUrl(latitude: number, longitude: number, unit: TemperatureUnit): string {
@@ -51,10 +80,14 @@ export function forecastUrl(latitude: number, longitude: number, unit: Temperatu
     longitude: longitude.toFixed(3),
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    hourly:
+      'temperature_2m,weather_code,is_day,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m',
     timezone: 'auto',
     forecast_days: '3',
+    forecast_hours: '72',
     temperature_unit: unit,
     wind_speed_unit: unit === 'fahrenheit' ? 'mph' : 'kmh',
+    precipitation_unit: unit === 'fahrenheit' ? 'inch' : 'mm',
   })
   return `https://api.open-meteo.com/v1/forecast?${params}`
 }
@@ -77,7 +110,28 @@ export function parseForecast(data: OpenMeteoResponse): Forecast {
       low: data.daily.temperature_2m_min[i],
       precipitation: data.daily.precipitation_probability_max[i] ?? 0,
     })),
+    hourly: (data.hourly?.time ?? []).map((time, i) => {
+      const h = data.hourly!
+      return {
+        time,
+        temperature: h.temperature_2m[i],
+        code: h.weather_code[i],
+        isDay: h.is_day[i] === 1,
+        precipChance: h.precipitation_probability[i] ?? 0,
+        precipAmount: h.precipitation[i] ?? 0,
+        wind: h.wind_speed_10m[i],
+        gusts: h.wind_gusts_10m[i] ?? h.wind_speed_10m[i],
+        windDirection: h.wind_direction_10m[i] ?? 0,
+      }
+    }),
   }
+}
+
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+
+/** "SE" for 135°: the direction the wind blows from. */
+export function compassPoint(degrees: number): string {
+  return COMPASS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]
 }
 
 export async function fetchForecast(latitude: number, longitude: number, unit: TemperatureUnit): Promise<Forecast> {

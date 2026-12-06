@@ -69,7 +69,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .icon-button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; }
 .icon-button svg { width: 22px; height: 22px; }
 
-.city-search-backdrop {
+.city-search-backdrop, .overlay-backdrop {
   position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, 0.55);
   display: flex; justify-content: center; align-items: flex-start; padding: 8vh 24px 24px;
 }
@@ -126,3 +126,68 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .slide-clock, .slideshow-error { transition: opacity 0.5s ease; }
 .display[data-mode='dashboard'] .slide-clock,
 .display[data-mode='dashboard'] .slideshow-error { opacity: 0; }
+
+/* ---------- Hourly detail ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.weather.is-tappable { cursor: pointer; transition: background 0.15s ease; }
+.weather.is-tappable:active { background: rgba(255, 255, 255, 0.11); }
+.weather-more {
+  width: 100%; margin-top: 12px; padding: 6px 0 0; display: flex; justify-content: flex-end;
+  font: inherit; font-size: 0.9rem; background: none; border: 0; cursor: pointer;
+}
+
+.hourly {
+  /* Chart tokens: dark categorical slots 1-2, validated against this surface. */
+  --chart-surface: #16181d;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --chart-grid: #2a2d33;
+  --chart-axis: #474a52;
+  --chart-ink-2: #9c9c9c;
+  width: min(920px, 100%); max-height: 88vh; display: flex; flex-direction: column; gap: 14px; overflow: auto;
+  background: var(--chart-surface); border: 1px solid var(--border); border-radius: 20px; padding: 20px 22px;
+}
+.hourly-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.hourly-pager { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.hourly-title { min-width: 0; }
+.icon-button:disabled { opacity: 0.3; cursor: default; }
+.hourly-header h2 { margin: 0; font-size: 1.4rem; font-weight: 600; }
+.hourly-header p { margin: 2px 0 0; }
+.hourly-controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hourly-note { margin: 0; }
+.segmented { display: inline-flex; padding: 3px; gap: 2px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); border-radius: 999px; }
+.segmented button {
+  width: 56px; height: 40px; display: grid; place-items: center; padding: 0;
+  color: var(--muted); background: none; border: 0; border-radius: 999px; cursor: pointer;
+}
+.segmented button svg { width: 22px; height: 22px; }
+.segmented button[aria-selected='true'] { color: var(--text); background: rgba(255, 255, 255, 0.14); }
+
+.hourly-chart { margin: 0; }
+.chart-legend { display: flex; gap: 18px; font-size: 0.9rem; color: var(--chart-ink-2); margin-bottom: 4px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 14px; height: 2px; border-radius: 1px; display: inline-block; }
+.chart-frame { position: relative; }
+.chart-frame svg { display: block; width: 100%; height: auto; touch-action: none; }
+.chart-grid { stroke: var(--chart-grid); stroke-width: 1; }
+.chart-axis { stroke: var(--chart-axis); stroke-width: 1; }
+.chart-tick { fill: var(--chart-ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.chart-label { fill: var(--text); font-size: 14px; font-weight: 600; }
+.chart-dot { stroke: var(--chart-surface); stroke-width: 2; }
+.chart-bar.is-active { filter: brightness(1.25); }
+.chart-crosshair { stroke: var(--chart-ink-2); stroke-width: 1; }
+.chart-hit { fill: transparent; cursor: crosshair; outline: none; }
+.chart-hit:focus-visible { stroke: var(--chart-ink-2); stroke-width: 1; }
+.chart-tooltip {
+  position: absolute; top: 8px; min-width: 150px; padding: 10px 12px; border-radius: 12px; pointer-events: none;
+  background: #22252b; border: 1px solid var(--border); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4); font-size: 0.9rem;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.chart-tooltip-row { display: grid; grid-template-columns: 14px auto 1fr; align-items: center; gap: 8px; }
+.chart-tooltip-row i { width: 14px; height: 2px; border-radius: 1px; }
+.chart-tooltip-row strong { font-size: 1.05rem; }
+
+.hourly-table-wrap { overflow: auto; max-height: 56vh; }
+.hourly-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.hourly-table th { position: sticky; top: 0; background: var(--chart-surface); color: var(--chart-ink-2); font-weight: 500; text-align: left; }
+.hourly-table th, .hourly-table td { padding: 8px 10px; border-bottom: 1px solid var(--chart-grid); white-space: nowrap; }

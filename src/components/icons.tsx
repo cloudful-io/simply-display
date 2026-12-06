@@ -59,3 +59,72 @@ export function LocationIcon({ className }: { className?: string }) {
     </svg>
   )
 }
+
+export function ThermometerIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z" />
+      <path d="M12 9v7" />
+    </svg>
+  )
+}
+
+export function DropletIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 3s-6 6.6-6 11a6 6 0 0 0 12 0c0-4.4-6-11-6-11z" />
+    </svg>
+  )
+}
+
+export function WindIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3 8h10.5a2.5 2.5 0 1 0-2.5-2.5" />
+      <path d="M3 12h15.5a2.5 2.5 0 1 1-2.5 2.5" />
+      <path d="M3 16h7" />
+    </svg>
+  )
+}
+
+export function CloseIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  )
+}
+
+export function TableIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10" />
+    </svg>
+  )
+}
+
+export function ChartIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 4v16h16" />
+      <path d="M7.5 15l4-4.5 3 2.5 5-6" />
+    </svg>
+  )
+}
+
+export function ChevronLeftIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M15 5l-7 7 7 7" />
+    </svg>
+  )
+}
+
+export function ChevronRightIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M9 5l7 7-7 7" />
+    </svg>
+  )
+}

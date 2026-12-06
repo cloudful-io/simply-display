@@ -12,9 +12,11 @@ interface Props {
   onShowPhotos: () => void
   weatherCity: CitySearchResult | null
   onWeatherCityChange: (city: CitySearchResult | null) => void
+  session: number
+  isWakingTap: () => boolean
 }
 
-export default function Dashboard({ config, visible, onShowPhotos, weatherCity, onWeatherCityChange }: Props) {
+export default function Dashboard({ config, visible, onShowPhotos, weatherCity, onWeatherCityChange, session, isWakingTap }: Props) {
   const now = useNow(1000)
   return (
     <section className="dashboard" aria-hidden={!visible}>
@@ -23,7 +25,7 @@ export default function Dashboard({ config, visible, onShowPhotos, weatherCity, 
           <div className="dash-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
           <div className="dash-date">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
         </header>
-        <Weather config={config} city={weatherCity} onCityChange={onWeatherCityChange} />
+        <Weather config={config} city={weatherCity} onCityChange={onWeatherCityChange} session={session} isWakingTap={isWakingTap} />
       </div>
       <div className="dash-right">
         <Agenda />
