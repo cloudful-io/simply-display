@@ -2,7 +2,7 @@
 
 ## Product summary
 
-Simply Display is an always-on web page for a wall or counter tablet. While nobody is using it, it shows a slideshow of photos from one Google Photos album. A touch brings up a dashboard with the local weather and the household's Google Calendar. From there you can look at the weather hour by hour, check another city's weather, open any event for its details, and browse the calendar weeks ahead. Left alone, it goes back to the photos.
+Simply Display is an always-on web page for a wall or counter tablet. While nobody is using it, it shows a slideshow of photos from one Google Photos album. A touch brings up a dashboard with the local weather and the household's Google Calendars, with each event marked by the family members it involves. From there you can look at the weather hour by hour, check another city's weather, open any event for its details and reminders, and browse the calendar weeks ahead. A tap outside the cards, or a minute without touches, goes back to the photos.
 
 ## Goals
 
@@ -13,7 +13,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 ## Non-goals
 
 - Editing calendar events or managing photos from the display.
-- Multiple users or accounts.
+- Multiple users or accounts (a design for offering the app to other households is proposed, not built; see Open questions).
 - Opening links or other apps from the display (it must stay on the display).
 
 ## Users and use cases
@@ -23,6 +23,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 | Household member passing by | See family photos | Photos rotate without anyone touching the tablet |
 | Household member planning the day | Weather and today's appointments | One tap shows both; it returns to photos by itself |
 | Household member planning ahead | Rain timing, later appointments, who is coming | Hourly charts, browsing days ahead, event details |
+| Household member checking their own schedule | Which events involve them | Their initial on each of their events, and a member legend |
 | Owner | Keep the display private and running | One-time token per device; nothing to maintain day to day |
 
 ## Functional requirements
@@ -57,9 +58,9 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 ### PR-4: Calendar
 - **Priority:** Must
 - **Acceptance criteria:**
-  - [x] Lists events from one or more Google Calendars (`GOOGLE_CALENDAR_ICS_URLS`), three days at a time starting today, in the tablet's time zone. Refreshes every 5 minutes.
+  - [x] Lists events from one or more Google Calendars (`GOOGLE_CALENDAR_ICS_URLS`, comma-separated), three days at a time starting today, in the tablet's time zone. Refreshes every 5 minutes.
   - [x] Includes recurring events (with exclusions and moved occurrences), all-day and multi-day events; colours events by calendar.
-  - [x] With more than one calendar, a legend under the day arrows names each calendar next to its colour.
+  - [x] With more than one calendar, a legend under the day arrows names each calendar (as Google names it, or "Calendar 2" etc.) next to its colour. With one calendar there's no legend.
   - [x] Family members listed in `FAMILY_MEMBERS` (with optional nicknames) are tagged on an event by writing `@Name` in its description. Tagged events show each member's initial as a coloured badge before the title, a member legend names them, and the event details say who the event is for. Tags are matched case-insensitively, possessives count, email addresses and unknown tags are ignored, and tag-only lines are hidden from the notes.
   - [x] If one calendar can't be loaded, the others still show and the legend marks it "didn't load". Only when every calendar fails does the card show an error.
   - [x] Arrows (or a left/right swipe) step through later days three at a time, up to 90 days ahead; a Today button jumps back. "Today" and "Tomorrow" labels follow the real dates.
@@ -72,13 +73,21 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] Production without `ACCESS_TOKEN` refuses all requests. In development, an unset token leaves the app open.
   - [x] A token under 24 characters, or the old example placeholder, is refused in every environment.
 
+### PR-6: Hosting and deployment
+- **Priority:** Must
+- **Acceptance criteria:**
+  - [x] Runs on Vercel. Every merge to `main` on GitHub deploys to production automatically.
+  - [x] Each pull request gets a preview build, which only signed-in Vercel team members can open. Secrets are set for Production only.
+  - [x] Settings are environment variables (see the configuration table in `docs/system-architecture.md`). Changing one takes effect on the next deploy.
+
 ## Quality requirements
 
 - **Always on:** keeps the screen awake where the Screen Wake Lock API is available.
 - **Resilience:** keeps showing the last good data when a refresh fails, with a "may be out of date" note; while the calendar loads another range, the previous one stays visible, dimmed.
-- **Accessibility:** icon-only buttons have names for screen readers and hover tooltips; every chart has a keyboard readout and a table view; colour is never the only way to tell chart series apart (legend and labels); chart colours pass colour-blind separation checks against the panel background.
+- **Accessibility:** icon-only buttons have names for screen readers and hover tooltips; every chart has a keyboard readout and a table view; colour is never the only way to tell things apart (chart legends and labels, calendar names in the legend, initials in member badges); chart and badge colours pass colour-blind separation checks against the panel background, and badge letters have at least 5.3:1 contrast.
 - **Touch:** icon buttons are 40–44 px; text buttons ("Today", "My location") are about 35 px; swipes don't also open the event they start on.
-- **Privacy:** location sent to third-party services is rounded to about 1 km; event notes are shown as plain text only.
+- **Privacy:** location sent to third-party services is rounded to about 1 km; event notes are shown as plain text only; member tags are read on the server and tag-only lines are not sent to the tablet.
+- **Security:** strict browser security headers (content policy limited to the services the app uses, no framing), a login gate that is private by default, and a development server reachable only from the developer's computer.
 
 ## Constraints and assumptions
 
@@ -87,6 +96,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - Google no longer lets third-party apps read arbitrary Google Photos albums through the Library API (since March 2025). The app reads the album's public share page instead. This format is unofficial and may change; only the photos in the page's initial load (about the first 300) are used. Anyone with the album link can see the photos.
 - The calendar is read from each calendar's "Secret address in iCal format", so no Google OAuth is needed. Anyone with that address can read the calendar.
 - Location and the screen wake lock only work over HTTPS (or on `localhost`).
+- Vercel's Hobby plan connects only to personal or public GitHub repositories (the repository is public for this reason) and doesn't allow commercial use.
 
 ### Assumptions to validate
 
@@ -96,12 +106,13 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 ## Known limitations
 
 - Google's secret iCal feed leaves out the notifications set in Google Calendar itself. Only reminders stored with the event (typically ones added in another app, such as Apple Calendar) can be shown.
-
+- Google can take several hours to reflect calendar edits in the secret iCal feed.
+- Redeploying an older deployment in Vercel rebuilds that deployment's code, not the latest `main`.
 - A cancelled occurrence of a repeating event still appears in the calendar if Google's feed lists it.
 
 ## Open questions
 
-- [ ] Hosting provider (Vercel is assumed by the docs; any Node host works).
+- [ ] Offering Simply Display as a product to other households: Google sign-in, tablet pairing and per-household data in place of the shared token. Proposed design: [`docs/features/household-accounts.md`](features/household-accounts.md).
 - [ ] Which additional cards to add. Candidates discussed, none approved: weather alerts, trash and recycling day, countdowns, sun and moon, air quality, headlines.
 
 ## Out of scope
