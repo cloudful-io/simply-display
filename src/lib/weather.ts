@@ -164,7 +164,7 @@ export interface ReverseGeocodeResponse {
 const SHORT_REGION_COUNTRIES = new Set(['US', 'CA', 'AU'])
 
 /**
- * `city` is the metro area: Great Falls, VA comes back as city "Washington", locality "Great Falls".
+ * `city` can be the metro area: a suburb such as Evanston, IL can come back as city "Chicago", locality "Evanston".
  * Trust it only when the point lies inside that city's boundary (it appears among the
  * administrative areas); otherwise the locality is the town people would name.
  */
@@ -179,7 +179,7 @@ function townName(data: ReverseGeocodeResponse): string {
   return insideCity ? city : locality
 }
 
-/** "New York City, NY", "Great Falls, VA", "London, England"; empty string if nothing usable came back. */
+/** "New York City, NY", "Evanston, IL", "London, England"; empty string if nothing usable came back. */
 export function formatPlaceName(data: ReverseGeocodeResponse): string {
   const town = townName(data)
   const code = data.principalSubdivisionCode?.split('-')[1] ?? ''

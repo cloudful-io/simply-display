@@ -51,11 +51,11 @@ describe('chart helpers', () => {
 
 describe('hourly forecast', () => {
   it('requests the next 72 hours in matching units', () => {
-    const f = new URL(forecastUrl(39, -77.29, 'fahrenheit')).searchParams
+    const f = new URL(forecastUrl(51.5, -0.13, 'fahrenheit')).searchParams
     expect(f.get('forecast_hours')).toBe('72')
     expect(f.get('hourly')).toContain('wind_gusts_10m')
     expect(f.get('precipitation_unit')).toBe('inch')
-    expect(new URL(forecastUrl(39, -77.29, 'celsius')).searchParams.get('precipitation_unit')).toBe('mm')
+    expect(new URL(forecastUrl(51.5, -0.13, 'celsius')).searchParams.get('precipitation_unit')).toBe('mm')
   })
 
   it('parses hourly points, filling gaps', () => {

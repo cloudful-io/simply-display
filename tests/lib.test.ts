@@ -91,10 +91,10 @@ describe('place names', () => {
 
   it('uses the town, not the metro area, outside city limits', () => {
     const admin = (...names: string[]) => ({ administrative: names.map((name) => ({ name })) })
-    // Real responses (trimmed) from the lookup service.
+    // Shaped like the lookup service's responses (trimmed).
     expect(
-      formatPlaceName({ city: 'Washington', locality: 'Great Falls', principalSubdivisionCode: 'US-VA', countryCode: 'US', localityInfo: admin('United States of America', 'Virginia', 'Fairfax County') }),
-    ).toBe('Great Falls, VA')
+      formatPlaceName({ city: 'Chicago', locality: 'Evanston', principalSubdivisionCode: 'US-IL', countryCode: 'US', localityInfo: admin('United States of America', 'Illinois', 'Cook County') }),
+    ).toBe('Evanston, IL')
     expect(
       formatPlaceName({ city: 'Washington', locality: 'Arlington', principalSubdivisionCode: 'US-VA', countryCode: 'US', localityInfo: admin('United States of America', 'Virginia', 'Arlington County') }),
     ).toBe('Arlington, VA')
