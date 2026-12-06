@@ -47,7 +47,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Priority:** Must
 - **Acceptance criteria:**
   - [x] Uses the tablet's location; falls back to the last known location, then to `FALLBACK_LATITUDE`/`FALLBACK_LONGITUDE`.
-  - [x] Shows the town name (e.g. "Great Falls, VA", not the metro area), or `FALLBACK_LOCATION_NAME` when set.
+  - [x] Shows the town name (e.g. "Evanston, IL", not the metro area "Chicago"), or `FALLBACK_LOCATION_NAME` when set.
   - [x] Shows current conditions (temperature, feels-like, humidity, wind) and a 3-day forecast (high/low, chance of rain), refreshed every 15 minutes, in `TEMPERATURE_UNIT`.
   - [x] A search button finds any city by name (results distinguish same-named places, e.g. "Paris, France" and "Paris, TX"). Picking one shows that city's weather until "My location" is tapped or the display returns to the slideshow.
   - [x] Tapping anywhere on the weather card (other than its buttons) opens an hourly view for the next 72 hours, 24 hours at a time with previous/next arrows.
