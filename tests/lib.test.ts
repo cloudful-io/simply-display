@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { authMode, isValidCookie, isValidToken, tokenDigest } from '@/lib/auth'
+import { authMode, isPublicPath, isValidCookie, isValidToken, tokenDigest } from '@/lib/auth'
 import { calendarUrls, readClientConfig } from '@/lib/config'
 import { addDays, dayKey, isValidTimeZone } from '@/lib/dates'
 import { citySearchUrl, describeWeatherCode, formatPlaceName, parseCitySearch, parseForecast, reverseGeocodeUrl, searchCities } from '@/lib/weather'
@@ -10,7 +10,21 @@ describe('auth', () => {
   it('is open in development and refuses production without a token', () => {
     expect(authMode(env({ NODE_ENV: 'development' }))).toBe('open')
     expect(authMode(env({ NODE_ENV: 'production' }))).toBe('misconfigured')
-    expect(authMode(env({ NODE_ENV: 'production', ACCESS_TOKEN: 'x' }))).toBe('locked')
+    expect(authMode(env({ NODE_ENV: 'production', ACCESS_TOKEN: 'a'.repeat(24) }))).toBe('locked')
+  })
+
+  it('refuses short tokens and the old example placeholder in every environment', () => {
+    for (const NODE_ENV of ['development', 'production']) {
+      expect(authMode(env({ NODE_ENV, ACCESS_TOKEN: 'a'.repeat(23) }))).toBe('misconfigured')
+      expect(authMode(env({ NODE_ENV, ACCESS_TOKEN: 'change-me-to-a-long-random-string' }))).toBe('misconfigured')
+    }
+  })
+
+  it('treats only the exact public paths as public', () => {
+    for (const p of ['/login', '/api/login', '/icon.svg', '/manifest.webmanifest', '/favicon.ico']) expect(isPublicPath(p)).toBe(true)
+    for (const p of ['/', '/loginx', '/login/extra', '/api/login-admin', '/api/loginx', '/icon.svgx', '/api/calendar']) {
+      expect(isPublicPath(p)).toBe(false)
+    }
   })
 
   it('validates tokens and cookies', async () => {

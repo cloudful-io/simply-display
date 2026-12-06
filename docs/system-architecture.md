@@ -35,9 +35,9 @@ flowchart LR
 
 | Component | Responsibility | Interfaces |
 | --- | --- | --- |
-| `src/proxy.ts` | Auth gate for every route except `/login`, `/api/login` and static assets; pages redirect to `/login`, APIs answer 401 | Cookie `sd_auth` |
+| `src/proxy.ts` | Auth gate for every route except Next.js build assets and an exact list of public paths (`/login`, `/api/login`, icons, manifest); pages redirect to `/login`, APIs answer 401 | Cookie `sd_auth` |
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
-| `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days) | `POST` form `token` → 303 to `/` or `/login?error=1` |
+| `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days); 503 when the token isn't set up | `POST` form `token` → 303 to `/` or `/login?error=1` |
 | `src/app/api/photos` | Lists album photos, cached 1 h in server memory | `GET` → `{ photos: Photo[] }` |
 | `src/app/api/calendar` | Fetches all ICS feeds and builds three days | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads |
 | `src/app/page.tsx` | Reads non-secret settings and renders the display | `ClientConfig` |
@@ -121,6 +121,11 @@ flowchart LR
 
 - Album and calendar URLs and `ACCESS_TOKEN` live only in server environment variables.
 - The cookie holds a SHA-256 digest of the token, not the token. Comparisons are constant-time.
+- There is no limit on login attempts, so the token must be long: one under 24 characters, or the old example placeholder, makes the app refuse every request.
+- The gate covers every path except Next.js build assets and an exact list of public paths, so a new route is private by default.
+- Security headers on every response: a Content-Security-Policy listing only the hosts the app uses, no framing (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), `nosniff`, `Referrer-Policy: no-referrer`, a Permissions-Policy allowing only location, and no `X-Powered-By`.
+- Requests to Google (album and each calendar feed) time out after 10 seconds.
+- `npm run dev` listens on this computer only.
 - Photo image URLs are visible to the browser; they're the same URLs anyone with the album link can see.
 - Event notes are flattened to plain text on the server and rendered as text, never as HTML. Only `https://` video links are kept, and they're shown as text, not links.
 - `offset` and `tz` are validated before use. Album and calendar URLs must be `https` (and the album URL must be a Google Photos link).

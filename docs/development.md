@@ -14,7 +14,7 @@
 ## Project commands
 
 - Install: `npm install`
-- Dev server: `npm run dev` (http://localhost:3000; auth is off in development when `ACCESS_TOKEN` is unset)
+- Dev server: `npm run dev` (http://localhost:3000, reachable from this computer only; auth is off in development when `ACCESS_TOKEN` is unset). To test from a tablet on your network, run `npx next dev -H 0.0.0.0` with a strong `ACCESS_TOKEN` set.
 - Lint: `npm run lint`
 - Typecheck: `npm run typecheck`
 - Tests: `npm test`

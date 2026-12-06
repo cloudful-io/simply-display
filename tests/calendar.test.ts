@@ -158,6 +158,16 @@ describe('several calendars', () => {
     )
     await expect(fetchFeeds(['https://a.test/good', 'https://a.test/bad'])).resolves.toEqual(['ICS', null])
   })
+
+  it('gives up on a feed that stalls after 10 seconds', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(new Error('timed out')))
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) =>
+      init?.signal?.aborted ? Promise.reject(init.signal.reason) : new Promise(() => {}),
+    )
+    await expect(fetchFeeds(['https://a.test/slow', 'https://a.test/also-slow'])).resolves.toEqual([null, null])
+    expect(timeout).toHaveBeenCalledWith(10_000)
+  })
 })
 
 describe('event details', () => {
