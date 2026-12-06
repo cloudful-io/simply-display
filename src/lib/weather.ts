@@ -85,3 +85,60 @@ export async function fetchForecast(latitude: number, longitude: number, unit: T
   if (!res.ok) throw new Error(`Weather request failed with status ${res.status}`)
   return parseForecast((await res.json()) as OpenMeteoResponse)
 }
+
+/** Free, keyless reverse geocoding meant for browser use. Coordinates are rounded to ~1 km. */
+export function reverseGeocodeUrl(latitude: number, longitude: number): string {
+  const params = new URLSearchParams({
+    latitude: latitude.toFixed(2),
+    longitude: longitude.toFixed(2),
+    localityLanguage: 'en',
+  })
+  return `https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`
+}
+
+export interface ReverseGeocodeResponse {
+  city?: string
+  locality?: string
+  principalSubdivision?: string
+  principalSubdivisionCode?: string
+  countryCode?: string
+  countryName?: string
+  localityInfo?: { administrative?: { name?: string }[] }
+}
+
+// Countries where the short state/province code reads naturally ("Austin, TX").
+const SHORT_REGION_COUNTRIES = new Set(['US', 'CA', 'AU'])
+
+/**
+ * `city` is the metro area: Great Falls, VA comes back as city "Washington", locality "Great Falls".
+ * Trust it only when the point lies inside that city's boundary (it appears among the
+ * administrative areas); otherwise the locality is the town people would name.
+ */
+function townName(data: ReverseGeocodeResponse): string {
+  const city = data.city?.trim() ?? ''
+  const locality = data.locality?.trim() ?? ''
+  const admin = data.localityInfo?.administrative
+  if (!city) return locality
+  if (!admin || !locality) return city
+  // Washington, DC is its own first-level subdivision, so it never appears as a city boundary.
+  const insideCity = data.principalSubdivisionCode === 'US-DC' || admin.some((a) => a.name?.trim() === city)
+  return insideCity ? city : locality
+}
+
+/** "New York City, NY", "Great Falls, VA", "London, England"; empty string if nothing usable came back. */
+export function formatPlaceName(data: ReverseGeocodeResponse): string {
+  const town = townName(data)
+  const code = data.principalSubdivisionCode?.split('-')[1] ?? ''
+  const region =
+    data.countryCode && SHORT_REGION_COUNTRIES.has(data.countryCode) && code
+      ? code
+      : data.principalSubdivision?.trim() || data.countryName?.trim() || ''
+  if (town && region && town !== region) return `${town}, ${region}`
+  return town || region
+}
+
+export async function fetchPlaceName(latitude: number, longitude: number): Promise<string> {
+  const res = await fetch(reverseGeocodeUrl(latitude, longitude))
+  if (!res.ok) throw new Error(`Place lookup failed with status ${res.status}`)
+  return formatPlaceName((await res.json()) as ReverseGeocodeResponse)
+}
