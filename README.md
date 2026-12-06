@@ -1,6 +1,11 @@
 # Simply Display
 
-An always-on web page for a tablet. When idle it shows a slideshow from a Google Photos album; tap it to see the local weather and your Google Calendar for today, tomorrow and the day after. It returns to the photos after a minute without touches.
+An always-on web page for a tablet. When idle it shows a slideshow from a Google Photos album; tap it to see the local weather and your Google Calendar. It returns to the photos after a minute without touches.
+
+On the dashboard:
+
+- **Weather:** current conditions and 3 days for your town. Tap the card for hour-by-hour temperature, precipitation and wind (72 hours), or search any city.
+- **Calendar:** three days at a time; use the arrows or swipe to browse up to 90 days ahead. Tap an event for its time, location, guests and notes.
 
 ## Setup
 
