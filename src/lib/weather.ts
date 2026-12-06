@@ -142,3 +142,66 @@ export async function fetchPlaceName(latitude: number, longitude: number): Promi
   if (!res.ok) throw new Error(`Place lookup failed with status ${res.status}`)
   return formatPlaceName((await res.json()) as ReverseGeocodeResponse)
 }
+
+const US_STATES: Record<string, string> = {
+  Alabama: 'AL', Alaska: 'AK', Arizona: 'AZ', Arkansas: 'AR', California: 'CA', Colorado: 'CO', Connecticut: 'CT',
+  Delaware: 'DE', 'District of Columbia': 'DC', 'Washington, D.C.': 'DC', Florida: 'FL', Georgia: 'GA', Hawaii: 'HI',
+  Idaho: 'ID', Illinois: 'IL', Indiana: 'IN', Iowa: 'IA', Kansas: 'KS', Kentucky: 'KY', Louisiana: 'LA', Maine: 'ME',
+  Maryland: 'MD', Massachusetts: 'MA', Michigan: 'MI', Minnesota: 'MN', Mississippi: 'MS', Missouri: 'MO',
+  Montana: 'MT', Nebraska: 'NE', Nevada: 'NV', 'New Hampshire': 'NH', 'New Jersey': 'NJ', 'New Mexico': 'NM',
+  'New York': 'NY', 'North Carolina': 'NC', 'North Dakota': 'ND', Ohio: 'OH', Oklahoma: 'OK', Oregon: 'OR',
+  Pennsylvania: 'PA', 'Rhode Island': 'RI', 'South Carolina': 'SC', 'South Dakota': 'SD', Tennessee: 'TN',
+  Texas: 'TX', Utah: 'UT', Vermont: 'VT', Virginia: 'VA', Washington: 'WA', 'West Virginia': 'WV',
+  Wisconsin: 'WI', Wyoming: 'WY', 'Puerto Rico': 'PR',
+}
+
+export interface CitySearchResult {
+  id: number
+  latitude: number
+  longitude: number
+  /** Short name for the weather card: "Paris, TX", "Paris, France". */
+  name: string
+  /** Second line in the result list, to tell same-named places apart: "Texas, United States". */
+  detail: string
+}
+
+interface GeocodingResponse {
+  results?: {
+    id: number
+    name: string
+    latitude: number
+    longitude: number
+    admin1?: string
+    country?: string
+    country_code?: string
+  }[]
+}
+
+/** Open-Meteo's free, keyless place search (same provider as the forecast). */
+export function citySearchUrl(query: string): string {
+  const params = new URLSearchParams({ name: query.trim(), count: '8', language: 'en', format: 'json' })
+  return `https://geocoding-api.open-meteo.com/v1/search?${params}`
+}
+
+export function parseCitySearch(data: GeocodingResponse): CitySearchResult[] {
+  return (data.results ?? []).map((r) => {
+    const region = r.admin1?.trim() ?? ''
+    const country = r.country?.trim() ?? ''
+    const state = r.country_code === 'US' ? US_STATES[region] : undefined
+    const suffix = state ?? (country || region)
+    return {
+      id: r.id,
+      latitude: r.latitude,
+      longitude: r.longitude,
+      name: suffix && suffix !== r.name ? `${r.name}, ${suffix}` : r.name,
+      detail: [region, country].filter((part, i, all) => part && part !== r.name && all.indexOf(part) === i).join(', '),
+    }
+  })
+}
+
+export async function searchCities(query: string, signal?: AbortSignal): Promise<CitySearchResult[]> {
+  if (query.trim().length < 2) return []
+  const res = await fetch(citySearchUrl(query), { signal })
+  if (!res.ok) throw new Error(`City search failed with status ${res.status}`)
+  return parseCitySearch((await res.json()) as GeocodingResponse)
+}

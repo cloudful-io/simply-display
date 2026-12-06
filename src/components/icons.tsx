@@ -41,3 +41,21 @@ export function CalendarIcon({ day, className }: { day: number; className?: stri
     </svg>
   )
 }
+
+export function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="10.5" cy="10.5" r="6.5" />
+      <path d="M15.5 15.5L21 21" />
+    </svg>
+  )
+}
+
+export function LocationIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </svg>
+  )
+}

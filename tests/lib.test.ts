@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { authMode, isValidCookie, isValidToken, tokenDigest } from '@/lib/auth'
 import { calendarUrls, readClientConfig } from '@/lib/config'
 import { addDays, dayKey, isValidTimeZone } from '@/lib/dates'
-import { describeWeatherCode, formatPlaceName, parseForecast, reverseGeocodeUrl } from '@/lib/weather'
+import { citySearchUrl, describeWeatherCode, formatPlaceName, parseCitySearch, parseForecast, reverseGeocodeUrl, searchCities } from '@/lib/weather'
 
 const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv
 
@@ -113,5 +113,35 @@ describe('place names', () => {
     const url = new URL(reverseGeocodeUrl(40.712776, -74.005974))
     expect(url.searchParams.get('latitude')).toBe('40.71')
     expect(url.searchParams.get('longitude')).toBe('-74.01')
+  })
+})
+
+describe('city search', () => {
+  // Trimmed real results from Open-Meteo for "Paris".
+  const paris = {
+    results: [
+      { id: 2988507, name: 'Paris', admin1: 'Île-de-France Region', country: 'France', country_code: 'FR', latitude: 48.85341, longitude: 2.3488 },
+      { id: 4717560, name: 'Paris', admin1: 'Texas', country: 'United States', country_code: 'US', latitude: 33.66094, longitude: -95.55551 },
+    ],
+  }
+
+  it('labels results so same-named places can be told apart', () => {
+    expect(parseCitySearch(paris)).toEqual([
+      { id: 2988507, latitude: 48.85341, longitude: 2.3488, name: 'Paris, France', detail: 'Île-de-France Region, France' },
+      { id: 4717560, latitude: 33.66094, longitude: -95.55551, name: 'Paris, TX', detail: 'Texas, United States' },
+    ])
+  })
+
+  it('handles city-states and missing fields', () => {
+    expect(parseCitySearch({ results: [{ id: 1, name: 'Singapore', country: 'Singapore', admin1: 'Singapore', latitude: 1.29, longitude: 103.85 }] })[0]).toMatchObject({ name: 'Singapore', detail: '' })
+    expect(parseCitySearch({ results: [{ id: 2, name: 'Nowhere', latitude: 0, longitude: 0 }] })[0]).toMatchObject({ name: 'Nowhere', detail: '' })
+    expect(parseCitySearch({})).toEqual([])
+  })
+
+  it('builds the search URL and skips very short queries', async () => {
+    const url = new URL(citySearchUrl('  San Francisco '))
+    expect(url.hostname).toBe('geocoding-api.open-meteo.com')
+    expect(url.searchParams.get('name')).toBe('San Francisco')
+    expect(await searchCities('a')).toEqual([])
   })
 })

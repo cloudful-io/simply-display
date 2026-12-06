@@ -11,7 +11,7 @@ A single Next.js application: a client-side display (slideshow + dashboard) and 
 | Tablet browser | Shows the display; holds the auth cookie; provides location and time zone |
 | Google Photos shared album page | Server fetches it to list photo URLs; the browser loads images from `lh3.googleusercontent.com` |
 | Google Calendar secret ICS feeds | Server fetches and expands them |
-| Open-Meteo | Browser fetches the forecast directly (no API key) |
+| Open-Meteo | Browser fetches the forecast and searches city names directly (no API key) |
 | BigDataCloud reverse geocoding | Browser looks up the town name for the location, rounded to ~1 km (no API key) |
 
 ```mermaid
