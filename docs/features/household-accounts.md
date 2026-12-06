@@ -198,6 +198,7 @@ Each step can ship on its own while single-household mode keeps working.
 
 ## Related documents
 
+- Implementation plan: [`docs/plans/household-accounts.md`](../plans/household-accounts.md) (GitHub milestone "Household accounts and device pairing", issues #17–#31)
 - Requirements: `docs/product-requirements.md` (PR-1 to PR-5; this design replaces PR-5's shared token for product households)
 - Architecture: `docs/system-architecture.md`
 - API/content contract: not applicable (`docs/package-api.md` and `docs/content-contract.md` are unused templates)
