@@ -21,3 +21,6 @@ coverage/
 next-env.d.ts
 *.tsbuildinfo
 .vercel/
+
+# Claude Code personal settings
+.claude/settings.local.json
