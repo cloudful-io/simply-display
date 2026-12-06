@@ -1,5 +1,6 @@
 import IcalExpander from 'ical-expander'
 import { addDays, dayKey } from './dates'
+import { extractMemberTags, type FamilyMember } from './family'
 
 export interface CalendarEvent {
   title: string
@@ -21,6 +22,8 @@ export interface CalendarEvent {
   recurring: boolean
   /** Reminders carried in the feed (Google leaves out the notifications set in Google itself). */
   reminders: Reminder[]
+  /** Family members tagged with @name in the notes, as indexes into FAMILY_MEMBERS. */
+  members: number[]
 }
 
 /**
@@ -135,14 +138,16 @@ function attendeeStatus(raw: string | undefined): AttendeeStatus {
   }
 }
 
-function eventDetails(item: IcalEvent) {
+function eventDetails(item: IcalEvent, family: FamilyMember[]) {
+  const tagged = extractMemberTags(toPlainText(item.description ?? ''), family)
   const attendees = (item.attendees ?? [])
     .map((a) => ({ name: personName(a), status: attendeeStatus(a.getParameter('partstat')) }))
     .filter((a) => a.name)
     .slice(0, MAX_ATTENDEES)
   const conference = String(item.component.getFirstPropertyValue('x-google-conference') ?? '').trim()
   return {
-    description: toPlainText(item.description ?? ''),
+    description: tagged.text,
+    members: tagged.members,
     organizer: personName(item.component.getFirstProperty('organizer')),
     attendees,
     conference: /^https:\/\//i.test(conference) ? conference : '',
@@ -197,6 +202,7 @@ function toEvent(
   endDate: IcalTime,
   calendar: string,
   calendarIndex: number,
+  family: FamilyMember[],
 ): CalendarEvent {
   const allDay = startDate.isDate
   const start = allDay ? startDate.toString().slice(0, 10) : startDate.toJSDate().toISOString()
@@ -211,7 +217,7 @@ function toEvent(
     allDay,
     start,
     end,
-    ...eventDetails(item),
+    ...eventDetails(item, family),
     reminders: reminders(item, startDate, endDate),
   }
 }
@@ -259,6 +265,7 @@ export function buildCalendarView(
   timeZone: string,
   dayCount = 3,
   startOffset = 0,
+  family: FamilyMember[] = [],
 ): CalendarView {
   const firstDay = addDays(dayKey(now, timeZone), startOffset)
   const days: CalendarDay[] = Array.from({ length: dayCount }, (_, i) => ({ date: addDays(firstDay, i), events: [] }))
@@ -281,8 +288,8 @@ export function buildCalendarView(
         occurrences: IcalOccurrence[]
       }
       all = [
-        ...events.map((e) => toEvent(e, e.startDate, e.endDate, calendar, calendarIndex)),
-        ...occurrences.map((o) => toEvent(o.item, o.startDate, o.endDate, calendar, calendarIndex)),
+        ...events.map((e) => toEvent(e, e.startDate, e.endDate, calendar, calendarIndex, family)),
+        ...occurrences.map((o) => toEvent(o.item, o.startDate, o.endDate, calendar, calendarIndex, family)),
       ]
     } catch (error) {
       console.error(`calendar ${calendarIndex + 1}: could not read feed`, error)

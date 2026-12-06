@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react'
 import type { Attendee, CalendarEvent } from '@/lib/calendar'
 import { formatEventWhen, formatReminder, sortGuests, summarizeGuests } from '@/lib/eventFormat'
 import { BellIcon, ClockIcon, CloseIcon, LocationIcon, NotesIcon, PeopleIcon, PersonIcon, RepeatIcon, VideoIcon } from './icons'
+import MemberBadges, { listNames } from './MemberBadges'
+import type { MemberBadge } from '@/lib/family'
 
 const COLORS = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#f87171']
 
@@ -26,10 +28,12 @@ const STATUS_MARK: Record<Attendee['status'], string> = {
 
 interface Props {
   event: CalendarEvent
+  /** FAMILY_MEMBERS, for the event's member tags. */
+  members: MemberBadge[]
   onClose: () => void
 }
 
-export default function EventDetail({ event, onClose }: Props) {
+export default function EventDetail({ event, members, onClose }: Props) {
   const closeRef = useRef(onClose)
   useEffect(() => {
     closeRef.current = onClose
@@ -59,6 +63,12 @@ export default function EventDetail({ event, onClose }: Props) {
           </button>
         </header>
         <h2>{event.title}</h2>
+        {event.members.some((i) => members[i]) ? (
+          <p className="event-members">
+            <MemberBadges indexes={event.members} members={members} />
+            For {listNames(event.members.filter((i) => members[i]).map((i) => members[i].name))}
+          </p>
+        ) : null}
 
         <dl className="event-facts">
           <div>

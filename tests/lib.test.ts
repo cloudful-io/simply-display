@@ -40,14 +40,14 @@ describe('auth', () => {
 
 describe('config', () => {
   it('uses defaults', () => {
-    expect(readClientConfig(env({}))).toEqual({ temperatureUnit: 'fahrenheit', fallbackLocation: null, idleSeconds: 60, slideSeconds: 15 })
+    expect(readClientConfig(env({}))).toEqual({ temperatureUnit: 'fahrenheit', fallbackLocation: null, idleSeconds: 60, slideSeconds: 15, familyMembers: [] })
   })
 
   it('reads overrides', () => {
     const config = readClientConfig(
-      env({ TEMPERATURE_UNIT: 'celsius', FALLBACK_LATITUDE: '40.7', FALLBACK_LONGITUDE: '-74', FALLBACK_LOCATION_NAME: 'NYC', IDLE_SECONDS: '30', SLIDE_SECONDS: 'abc' }),
+      env({ TEMPERATURE_UNIT: 'celsius', FALLBACK_LATITUDE: '40.7', FALLBACK_LONGITUDE: '-74', FALLBACK_LOCATION_NAME: 'NYC', IDLE_SECONDS: '30', SLIDE_SECONDS: 'abc', FAMILY_MEMBERS: 'Mia,Dad=Will' }),
     )
-    expect(config).toEqual({ temperatureUnit: 'celsius', fallbackLocation: { latitude: 40.7, longitude: -74, name: 'NYC' }, idleSeconds: 30, slideSeconds: 15 })
+    expect(config).toEqual({ temperatureUnit: 'celsius', fallbackLocation: { latitude: 40.7, longitude: -74, name: 'NYC' }, idleSeconds: 30, slideSeconds: 15, familyMembers: [{ name: 'Mia', label: 'M' }, { name: 'Dad', label: 'D' }] })
   })
 
   it('splits calendar URLs', () => {

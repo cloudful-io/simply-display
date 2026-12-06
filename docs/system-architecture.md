@@ -65,7 +65,8 @@ flowchart LR
 | `config.ts` | Environment settings: client config and calendar URLs |
 | `photos.ts` | Album page parsing, link validation, cache |
 | `calendar.ts` | ICS expansion into days, event details, HTML-to-text for notes, `MAX_DAY_OFFSET` |
-| `eventFormat.ts` | Event date/time ranges and guest summaries for display |
+| `eventFormat.ts` | Event date/time ranges, reminders and guest summaries for display |
+| `family.ts` | `FAMILY_MEMBERS` parsing, badge labels, and finding `@Name` tags in event notes |
 | `weather.ts` | Forecast request and parsing, weather codes, compass points, place names, city search |
 | `chart.ts` | Axis scales, hour/weekday labels, page titles |
 | `dates.ts` | Day keys per time zone, date arithmetic, time-zone validation |
@@ -78,9 +79,9 @@ flowchart LR
 - **`CalendarView`:** `{ days: CalendarDay[], calendars: CalendarSource[] }`.
 - **`CalendarSource`:** `{ index, name, ok }`, one per configured calendar, in configuration order. `ok` is false when its feed couldn't be fetched or read; `index` matches `CalendarEvent.calendarIndex`, so colours don't shift when a calendar fails.
 - **`CalendarDay`:** `{ date: "YYYY-MM-DD", events: CalendarEvent[] }`.
-- **`CalendarEvent`:** title, location, calendar name and index (colour), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, reminders (≤ 10; minutes before the start or a fixed instant; "no alert" placeholders skipped).
+- **`CalendarEvent`:** title, location, calendar name and index (colour), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, family members tagged with `@Name` (indexes into `FAMILY_MEMBERS`; the tags are matched on the server and tag-only lines removed from the notes), reminders (≤ 10; minutes before the start or a fixed instant; "no alert" placeholders skipped).
 - **`Forecast`:** current conditions, 3 daily entries, and 72 hourly points (temperature, weather code, day/night, chance and amount of precipitation, wind, gusts, direction).
-- **`ClientConfig`:** temperature unit, fallback location, idle and slide seconds. It contains no secrets.
+- **`ClientConfig`:** temperature unit, fallback location, idle and slide seconds, family members (name and badge label). It contains no secrets.
 
 ### Refresh
 

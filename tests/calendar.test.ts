@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { parseFamilyMembers } from '@/lib/family'
 import { buildAgenda, buildCalendarView, fetchFeeds, toPlainText } from '@/lib/calendar'
 
 const ics = (body: string, name = 'Family') => `BEGIN:VCALENDAR
@@ -173,6 +174,20 @@ describe('reminders', () => {
     const days = buildAgenda([feed], now, tz)
     expect(days[2].events.find((e) => e.title === 'Walk')?.reminders).toEqual([{ minutesBefore: 30 }])
     expect(days[1].events.find((e) => e.title === 'Plain')?.reminders).toEqual([])
+  })
+})
+
+describe('family member tags', () => {
+  it('tags events from @names in the notes, for every occurrence, and hides the tag lines', () => {
+    const feed = ics(
+      event(
+        't',
+        'DTSTART;TZID=America/New_York:20261205T160000\nDTEND;TZID=America/New_York:20261205T170000\nRRULE:FREQ=DAILY\nSUMMARY:Practice\nDESCRIPTION:@Mia @Leo<br>Bring water',
+      ),
+    )
+    const days = buildCalendarView([feed], now, tz, 3, 0, parseFamilyMembers('Mia,Leo')).days
+    for (const day of days) expect(day.events[0]).toMatchObject({ members: [0, 1], description: 'Bring water' })
+    expect(buildAgenda([feed], now, tz)[0].events[0]).toMatchObject({ members: [], description: '@Mia @Leo\nBring water' })
   })
 })
 

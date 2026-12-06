@@ -1,3 +1,5 @@
+import { memberBadges, parseFamilyMembers, type FamilyMember, type MemberBadge } from './family'
+
 export type TemperatureUnit = 'fahrenheit' | 'celsius'
 
 /** Settings the browser needs. Never put secrets here: this object is sent to the client. */
@@ -6,6 +8,8 @@ export interface ClientConfig {
   fallbackLocation: { latitude: number; longitude: number; name: string } | null
   idleSeconds: number
   slideSeconds: number
+  /** FAMILY_MEMBERS, in order: an event's `members` index into this list. */
+  familyMembers: MemberBadge[]
 }
 
 function positiveInt(value: string | undefined, fallback: number): number {
@@ -24,6 +28,7 @@ export function readClientConfig(env: NodeJS.ProcessEnv = process.env): ClientCo
         : null,
     idleSeconds: positiveInt(env.IDLE_SECONDS, 60),
     slideSeconds: positiveInt(env.SLIDE_SECONDS, 15),
+    familyMembers: memberBadges(familyMembers(env)),
   }
 }
 
@@ -32,4 +37,8 @@ export function calendarUrls(env: NodeJS.ProcessEnv = process.env): string[] {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
+}
+
+export function familyMembers(env: NodeJS.ProcessEnv = process.env): FamilyMember[] {
+  return parseFamilyMembers(env.FAMILY_MEMBERS)
 }
