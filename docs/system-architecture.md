@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-A single Next.js application. It has a client-side display (slideshow and dashboard) and a few server routes that fetch the owner's private data, so the album link, calendar addresses and access token never reach the browser. Public, keyless services (weather, place names) are called straight from the browser.
+A single Next.js application, hosted on Vercel and deployed from GitHub. It has a client-side display (slideshow and dashboard) and a few server routes that fetch the owner's private data, so the album link, calendar addresses and access token never reach the browser. Public, keyless services (weather, place names) are called straight from the browser.
 
 ## Context
 
@@ -39,8 +39,9 @@ flowchart LR
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days); 503 when the token isn't set up | `POST` form `token` → 303 to `/` or `/login?error=1` |
 | `src/app/api/photos` | Lists album photos, cached 1 h in server memory | `GET` → `{ photos: Photo[] }` |
-| `src/app/api/calendar` | Fetches all ICS feeds and builds three days | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads |
+| `src/app/api/calendar` | Fetches all ICS feeds, builds three days, and tags events with family members | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads |
 | `src/app/page.tsx` | Reads non-secret settings and renders the display | `ClientConfig` |
+| `next.config.ts` | Security headers on every response (see Security and privacy); hides `X-Powered-By` | HTTP headers |
 
 ### Client
 
@@ -52,8 +53,9 @@ flowchart LR
 | `Weather` | Location, town name, forecast polling, ad hoc city; opens `CitySearch` and `HourlyDetail` |
 | `CitySearch` | Debounced (300 ms, 2+ characters) city search, 8 results |
 | `HourlyDetail`, `HourlyChart` | 72-hour view in 24-hour pages; temperature, precipitation and wind charts as hand-drawn SVG; tap/drag and keyboard readout; table view |
-| `Agenda` | Calendar polling, paging by offset (arrows, swipe, Today); opens `EventDetail` |
-| `EventDetail` | One event's full details |
+| `Agenda` | Calendar polling, paging by offset (arrows, swipe, Today); member legend and calendar legend (with "didn't load" marks); event rows with member badges; opens `EventDetail` |
+| `EventDetail` | One event's full details: calendar, when, repeats, who it's for, reminders, location, video link, organizer, guests, notes |
+| `MemberBadges` | Initial badges for tagged family members, their colours, and screen-reader names ("For Mia and Leo") |
 | `hooks.ts` | `usePolling` (keeps last good data, refreshes when the page becomes visible), `useNow`, `useWakeLock`, `getJson` (sends to `/login` on 401) |
 | `icons.tsx` | Inline SVG line icons in the text colour |
 
@@ -61,15 +63,37 @@ flowchart LR
 
 | Module | Responsibility |
 | --- | --- |
-| `auth.ts` | Token digest, constant-time comparison, auth mode (open / locked / misconfigured) |
-| `config.ts` | Environment settings: client config and calendar URLs |
-| `photos.ts` | Album page parsing, link validation, cache |
-| `calendar.ts` | ICS expansion into days, event details, HTML-to-text for notes, `MAX_DAY_OFFSET` |
+| `auth.ts` | Token digest, constant-time comparison, auth mode (open / locked / misconfigured, including the minimum token length), exact list of public paths |
+| `config.ts` | Environment settings: client config (including family members), calendar URLs, family members with nicknames |
+| `photos.ts` | Album page parsing, link validation, cache, 10-second request timeout |
+| `calendar.ts` | Fetching feeds independently (10-second timeout each), ICS expansion into days, event details and reminders, HTML-to-text for notes, member tagging, `MAX_DAY_OFFSET` |
 | `eventFormat.ts` | Event date/time ranges, reminders and guest summaries for display |
 | `family.ts` | `FAMILY_MEMBERS` parsing, badge labels, and finding `@Name` tags in event notes |
 | `weather.ts` | Forecast request and parsing, weather codes, compass points, place names, city search |
 | `chart.ts` | Axis scales, hour/weekday labels, page titles |
 | `dates.ts` | Day keys per time zone, date arithmetic, time-zone validation |
+
+## Configuration
+
+All settings are environment variables. On Vercel they're set for Production; a change applies on the next deploy.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `ACCESS_TOKEN` | In production | Shared secret entered once per device on `/login`; at least 24 characters |
+| `GOOGLE_PHOTOS_ALBUM_URL` | Yes | Google Photos shared-album link |
+| `GOOGLE_CALENDAR_ICS_URLS` | Yes | One or more secret iCal addresses, comma-separated; order sets calendar colours |
+| `FAMILY_MEMBERS` | No | Members for `@Name` tags, e.g. `Mia,Leo,Dad=Will\|Daddy`; one word per name, nicknames after `=` separated by `\|`; at most 12 |
+| `TEMPERATURE_UNIT` | No | `fahrenheit` (default) or `celsius`; also sets wind and precipitation units |
+| `FALLBACK_LATITUDE`, `FALLBACK_LONGITUDE`, `FALLBACK_LOCATION_NAME` | No | Location used when the tablet won't share its own |
+| `IDLE_SECONDS` | No | Seconds without touches before returning to photos (default 60) |
+| `SLIDE_SECONDS` | No | Seconds per photo (default 15) |
+
+## Deployment
+
+- The Vercel project is connected to the GitHub repository. A merge to `main` builds and deploys production; each pull request gets a preview build behind Vercel's own login.
+- Secrets are set for the Production environment only, so preview builds can't read the owner's data.
+- Vercel's **Redeploy** rebuilds the code of the deployment it's started from. To apply a changed setting, redeploy the newest production deployment (the latest `main`).
+- The production access token is kept locally in `.vercel/production-access-token` (ignored by git).
 
 ## Key data and flows
 
@@ -89,7 +113,7 @@ flowchart LR
 | --- | --- | --- |
 | Photo list | Every hour | Server memory, 1 h per instance |
 | Forecast | Every 15 minutes and when the page becomes visible | None |
-| Calendar | Every 5 minutes, on every page change, and when the page becomes visible | None. Each request fetches every ICS feed. |
+| Calendar | Every 5 minutes, on every page change, and when the page becomes visible | None. Each request fetches every ICS feed. Google may take hours to reflect edits in the feeds. |
 | Town name | When the location changes by more than ~1 km | `localStorage` (`sd:place-name:v2`) |
 | Last location | Each successful location read (reused for up to 1 h) | `localStorage` (`sd:last-location`) |
 
@@ -103,6 +127,20 @@ flowchart LR
 - `Display` keeps a session counter that increases each time the display returns to photos. Pop-ups (city search, hourly view, event details) and calendar paging record the session they were opened in, and only show while it's current. So returning to photos resets everything without effects that reset state.
 - `Display` also exposes `isWakingTap()`, which is true for 600 ms after the dashboard appears. The dashboard background, the weather card and calendar events ignore taps during that time.
 - Pop-ups sit outside the cards in the page structure, so tapping a pop-up's backdrop doesn't count as a tap on the card underneath.
+- A tap on the dashboard returns to photos unless it lands inside a card, the calendar column (so swipes between day cards don't leave), a button or link, or a pop-up and its backdrop.
+
+### Family member tags
+
+- `FAMILY_MEMBERS` is parsed into members with lowercase aliases (name plus nicknames). The browser receives only each member's name and badge label (the initial, or two letters where initials clash).
+- While building each event, the server looks for `@word` at the start of a word in the plain-text notes. A word matching a member's alias (any case, possessive allowed) tags the event; unknown words and email addresses are left alone.
+- A notes line made up only of tags is removed; a tag inside a sentence keeps its word without the `@`. Tags on a repeating event apply to every occurrence.
+- An event's `members` are indexes into `FAMILY_MEMBERS`, so a member's colour stays the same everywhere.
+
+### Reminders
+
+- Each event's `VALARM` blocks become reminders: minutes before the start (`RELATED=END` is counted from the end), or a fixed instant. `ACTION:NONE` and triggers before 2000 (Apple's "no alert" placeholder) are skipped.
+- The browser words them for display: "15 minutes before" for timed events, a time on a day for all-day events ("9:00 AM the day before"), or a date and time for fixed reminders.
+- Notifications set in Google Calendar itself are not in the secret iCal feed and can't be shown.
 
 ## Technology choices
 
@@ -115,6 +153,7 @@ flowchart LR
 | Charts | Hand-drawn SVG, no chart library | Three small charts; full control over touch readout, labels and colours |
 | State | React state and refs only | Small app; no global store needed |
 | Lint, types and tests | ESLint (`eslint-config-next`), `tsc`, Vitest | |
+| Hosting | Vercel (Hobby), connected to GitHub | Free; automatic deploys from `main` and preview builds per pull request |
 
 ## Cross-cutting requirements
 
@@ -141,12 +180,13 @@ flowchart LR
 
 ### Performance and scale
 
-- One owner and a few devices. Each calendar request fetches every ICS feed, with no server cache.
+- One owner and a few devices. Each calendar request fetches every ICS feed in parallel, with no server cache; a stalled feed gives up after 10 seconds.
 - Recurring events expand only up to the requested window (at most 95 days ahead), with no iteration cap.
 
 ### Accessibility and compatibility
 
 - Icon-only buttons have accessible names and tooltips. Charts have keyboard readout and a table view, and series are identified by legend and labels as well as colour.
+- Calendar colours are named in the calendar legend; member badges carry initials and a screen-reader label. Badge colours are validated against the card surface for colour-blind separation, with dark letters at ≥ 5.3:1.
 - Location and the screen wake lock need HTTPS (or `localhost`).
 - Dark theme only, designed for a landscape tablet. It stacks into one column in portrait or below 820 px wide.
 
@@ -162,6 +202,12 @@ flowchart LR
 | Hand-drawn SVG charts | Accepted | Avoids a chart dependency for three small charts |
 | Calendar paging on the server by day offset | Accepted | Recurrence expansion stays server-side; the browser never receives feed URLs |
 | Session counter for dashboard resets | Accepted | Resets pop-ups and paging on return to photos without effects that set state |
+| Background tap returns to photos | Accepted | Replaced the "Show photos" button; a small photos icon hints at it |
+| Load each calendar feed independently | Accepted | One broken or slow calendar no longer blanks the others; colour indexes stay fixed |
+| Family members as `@Name` tags in event descriptions | Accepted | Works without Google accounts for children and keeps titles clean; avoids the duplicate events that one calendar per person would cause |
+| Reminders only from the feed's `VALARM` blocks | Accepted | Google's own notifications would need the Calendar API and OAuth; not worth it for one family |
+| Strict security headers and a private-by-default gate | Accepted | From the security review: content policy, no framing, exact public paths, minimum token length, request timeouts |
+| Vercel Hobby with a public repository | Accepted | Hobby can't deploy private organization repositories; the repository holds no secrets |
 
 ## Constraints and open questions
 
@@ -174,3 +220,4 @@ flowchart LR
 
 - [ ] Cancelled occurrences of repeating events are not filtered out of the calendar.
 - [ ] Should calendar feeds be cached briefly on the server if more devices or calendars are added?
+- [ ] Multi-household product: accounts, device pairing and Google APIs in place of the shared token, ICS feeds and album link. Proposed design: [`docs/features/household-accounts.md`](features/household-accounts.md).
