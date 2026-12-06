@@ -175,11 +175,33 @@ function sortKey(event: CalendarEvent): string {
 /** How far ahead the calendar can be browsed, in days. */
 export const MAX_DAY_OFFSET = 90
 
+/** One configured calendar, for the legend. */
+export interface CalendarSource {
+  /** Same as `CalendarEvent.calendarIndex`: the calendar's position in the configuration. */
+  index: number
+  name: string
+  /** False when the feed couldn't be fetched or read this time. */
+  ok: boolean
+}
+
+export interface CalendarView {
+  days: CalendarDay[]
+  calendars: CalendarSource[]
+}
+
 /**
  * Expand the given ICS feeds (including recurring events) into `dayCount` days, starting
  * `startOffset` days after the day containing `now` in `timeZone` (0 = today).
+ * A feed that is `null` (couldn't be fetched) or can't be read is skipped and reported
+ * in `calendars`; the others still show. Indexes stay fixed, so colours never shift.
  */
-export function buildAgenda(feeds: string[], now: Date, timeZone: string, dayCount = 3, startOffset = 0): CalendarDay[] {
+export function buildCalendarView(
+  feeds: (string | null)[],
+  now: Date,
+  timeZone: string,
+  dayCount = 3,
+  startOffset = 0,
+): CalendarView {
   const firstDay = addDays(dayKey(now, timeZone), startOffset)
   const days: CalendarDay[] = Array.from({ length: dayCount }, (_, i) => ({ date: addDays(firstDay, i), events: [] }))
   const lastDay = days[days.length - 1].date
@@ -189,18 +211,25 @@ export function buildAgenda(feeds: string[], now: Date, timeZone: string, dayCou
   const after = new Date(now.getTime() + (startOffset - 2) * DAY)
   const before = new Date(now.getTime() + (startOffset + dayCount + 2) * DAY)
 
-  feeds.forEach((ics, calendarIndex) => {
+  const calendars = feeds.map((ics, calendarIndex): CalendarSource => {
+    if (ics === null) return { index: calendarIndex, name: `Calendar ${calendarIndex + 1}`, ok: false }
     const calendar = calendarName(ics, calendarIndex)
-    // maxIterations 0 = unlimited; iteration still stops at `before`.
-    const expander = new IcalExpander({ ics, maxIterations: 0, skipInvalidDates: true })
-    const { events, occurrences } = expander.between(after, before) as unknown as {
-      events: IcalEvent[]
-      occurrences: IcalOccurrence[]
+    let all: CalendarEvent[]
+    try {
+      // maxIterations 0 = unlimited; iteration still stops at `before`.
+      const expander = new IcalExpander({ ics, maxIterations: 0, skipInvalidDates: true })
+      const { events, occurrences } = expander.between(after, before) as unknown as {
+        events: IcalEvent[]
+        occurrences: IcalOccurrence[]
+      }
+      all = [
+        ...events.map((e) => toEvent(e, e.startDate, e.endDate, calendar, calendarIndex)),
+        ...occurrences.map((o) => toEvent(o.item, o.startDate, o.endDate, calendar, calendarIndex)),
+      ]
+    } catch (error) {
+      console.error(`calendar ${calendarIndex + 1}: could not read feed`, error)
+      return { index: calendarIndex, name: calendar, ok: false }
     }
-    const all = [
-      ...events.map((e) => toEvent(e, e.startDate, e.endDate, calendar, calendarIndex)),
-      ...occurrences.map((o) => toEvent(o.item, o.startDate, o.endDate, calendar, calendarIndex)),
-    ]
     for (const event of all) {
       const [from, to] = coveredDays(event, timeZone)
       if (to < firstDay || from > lastDay) continue
@@ -208,10 +237,16 @@ export function buildAgenda(feeds: string[], now: Date, timeZone: string, dayCou
         if (day.date >= from && day.date <= to) day.events.push(event)
       }
     }
+    return { index: calendarIndex, name: calendar, ok: true }
   })
 
   for (const day of days) day.events.sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
-  return days
+  return { days, calendars }
+}
+
+/** Days only; see `buildCalendarView`. */
+export function buildAgenda(feeds: (string | null)[], now: Date, timeZone: string, dayCount = 3, startOffset = 0): CalendarDay[] {
+  return buildCalendarView(feeds, now, timeZone, dayCount, startOffset).days
 }
 
 export function isAllowedCalendarUrl(raw: string): boolean {
@@ -222,12 +257,18 @@ export function isAllowedCalendarUrl(raw: string): boolean {
   }
 }
 
-export async function fetchFeeds(urls: string[]): Promise<string[]> {
-  return Promise.all(
+/** Fetch every feed; one that fails comes back as `null` so the others still show. */
+export async function fetchFeeds(urls: string[]): Promise<(string | null)[]> {
+  const results = await Promise.allSettled(
     urls.map(async (url, i) => {
       const res = await fetch(url, { cache: 'no-store' })
       if (!res.ok) throw new Error(`Calendar ${i + 1} request failed with status ${res.status}`)
       return res.text()
     }),
   )
+  return results.map((r, i) => {
+    if (r.status === 'fulfilled') return r.value
+    console.error(`calendar ${i + 1}:`, r.reason)
+    return null
+  })
 }

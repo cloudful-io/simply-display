@@ -39,7 +39,7 @@ flowchart LR
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days) | `POST` form `token` → 303 to `/` or `/login?error=1` |
 | `src/app/api/photos` | Lists album photos, cached 1 h in server memory | `GET` → `{ photos: Photo[] }` |
-| `src/app/api/calendar` | Fetches all ICS feeds and builds three days | `GET ?tz=<IANA>&offset=<0-90>` → `{ days: CalendarDay[] }`; 400 for a bad `tz` or `offset` |
+| `src/app/api/calendar` | Fetches all ICS feeds and builds three days | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads |
 | `src/app/page.tsx` | Reads non-secret settings and renders the display | `ClientConfig` |
 
 ### Client
@@ -75,6 +75,8 @@ flowchart LR
 ### Data shapes
 
 - **`Photo`:** base image URL, width, height. The browser appends `=w{width}-h{height}` to get an image sized for the screen.
+- **`CalendarView`:** `{ days: CalendarDay[], calendars: CalendarSource[] }`.
+- **`CalendarSource`:** `{ index, name, ok }`, one per configured calendar, in configuration order. `ok` is false when its feed couldn't be fetched or read; `index` matches `CalendarEvent.calendarIndex`, so colours don't shift when a calendar fails.
 - **`CalendarDay`:** `{ date: "YYYY-MM-DD", events: CalendarEvent[] }`.
 - **`CalendarEvent`:** title, location, calendar name and index (colour), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag.
 - **`Forecast`:** current conditions, 3 daily entries, and 72 hourly points (temperature, weather code, day/night, chance and amount of precipitation, wind, gusts, direction).
@@ -128,6 +130,7 @@ flowchart LR
 ### Reliability and operations
 
 - Each client poll keeps the last good data on failure and retries on the next interval or when the page becomes visible.
+- Calendar feeds are fetched and read independently: one that fails is logged and reported in the legend, and the rest still show.
 - Requests for a new calendar range or a searched city ignore older responses, so the screen never shows one place's or range's data under another's label.
 
 ### Performance and scale

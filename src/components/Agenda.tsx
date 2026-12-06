@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useRef, useState, type PointerEvent } from 'react'
-import { MAX_DAY_OFFSET, type CalendarDay, type CalendarEvent } from '@/lib/calendar'
+import { MAX_DAY_OFFSET, type CalendarEvent, type CalendarView } from '@/lib/calendar'
 import { addDays, dayKey } from '@/lib/dates'
 import { getJson, usePolling } from './hooks'
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from './icons'
@@ -11,9 +11,11 @@ const PAGE_DAYS = 3
 const viewerTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
 const loadAgenda = (offset: number) =>
-  getJson<{ days: CalendarDay[] }>(
-    `/api/calendar?tz=${encodeURIComponent(viewerTimeZone())}&offset=${offset}`,
-  ).then((r) => ({ offset, days: r.days }))
+  getJson<CalendarView>(`/api/calendar?tz=${encodeURIComponent(viewerTimeZone())}&offset=${offset}`).then((r) => ({
+    offset,
+    days: r.days,
+    calendars: r.calendars,
+  }))
 
 function dayLabel(date: string, today: string): string {
   if (date === today) return 'Today'
@@ -116,10 +118,25 @@ export default function Agenda({ session, isWakingTap }: Props) {
     )
   }
   const days = data.days
+  const calendars = data.calendars
+  // With one calendar there's nothing to tell apart; still say so if it failed.
+  const legend =
+    calendars.length > 1 ? (
+      <ul className="calendar-legend" aria-label="Calendars">
+        {calendars.map((c) => (
+          <li key={c.index} className={c.ok ? undefined : 'is-failed'}>
+            <span className="event-dot" style={c.ok ? { background: calendarColor(c.index) } : undefined} />
+            {c.name}
+            {c.ok ? null : <span className="calendar-failed"> · didn’t load</span>}
+          </li>
+        ))}
+      </ul>
+    ) : null
 
   return (
     <div className="agenda" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (swipe.current = null)}>
       {navBar}
+      {legend}
       {loadingOther && error ? <div className="stale">Couldn’t load those days. Showing {shortDate(days[0].date)} onward.</div> : null}
       <div className={loadingOther ? 'agenda-days is-loading' : 'agenda-days'}>
         {days.map((day) => (

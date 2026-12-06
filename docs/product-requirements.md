@@ -59,6 +59,8 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Acceptance criteria:**
   - [x] Lists events from one or more Google Calendars (`GOOGLE_CALENDAR_ICS_URLS`), three days at a time starting today, in the tablet's time zone. Refreshes every 5 minutes.
   - [x] Includes recurring events (with exclusions and moved occurrences), all-day and multi-day events; colours events by calendar.
+  - [x] With more than one calendar, a legend under the day arrows names each calendar next to its colour.
+  - [x] If one calendar can't be loaded, the others still show and the legend marks it "didn't load". Only when every calendar fails does the card show an error.
   - [x] Arrows (or a left/right swipe) step through later days three at a time, up to 90 days ahead; a Today button jumps back. "Today" and "Tomorrow" labels follow the real dates.
   - [x] Tapping an event shows its details: calendar, full date and time, whether it repeats, location, video-call link (as text), organizer, guests with their replies, and notes (Google's formatting flattened to plain text).
 
