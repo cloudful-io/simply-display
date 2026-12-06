@@ -2,6 +2,7 @@
 
 import type { CalendarDay, CalendarEvent } from '@/lib/calendar'
 import { getJson, usePolling } from './hooks'
+import { CalendarIcon } from './icons'
 
 const COLORS = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#f87171']
 
@@ -32,7 +33,8 @@ export default function Agenda() {
     <div className="agenda">
       {days.map((day, i) => (
         <section key={day.date} className="agenda-day card">
-          <h2>
+          <h2 className="card-title">
+            <CalendarIcon className="card-icon" day={Number(day.date.slice(8, 10))} />
             {dayLabel(i, day.date)}
             <span className="muted">
               {new Date(`${day.date}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' })}
