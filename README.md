@@ -5,7 +5,7 @@ An always-on web page for a tablet. When idle it shows a slideshow from a Google
 On the dashboard:
 
 - **Weather:** current conditions and 3 days for your town. Tap the card for hour-by-hour temperature, precipitation and wind (72 hours), or search any city.
-- **Calendar:** three days at a time; use the arrows or swipe to browse up to 90 days ahead. Tap an event for its time, location, guests and notes.
+- **Calendar:** one or more calendars, with a colour legend; three days at a time; use the arrows or swipe to browse up to 90 days ahead. Tap an event for its time, location, guests and notes.
 
 ## Setup
 

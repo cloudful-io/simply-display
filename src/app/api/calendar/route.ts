@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { calendarUrls } from '@/lib/config'
-import { buildAgenda, fetchFeeds, isAllowedCalendarUrl, MAX_DAY_OFFSET } from '@/lib/calendar'
+import { buildCalendarView, fetchFeeds, isAllowedCalendarUrl, MAX_DAY_OFFSET } from '@/lib/calendar'
 import { isValidTimeZone } from '@/lib/dates'
 
 export const dynamic = 'force-dynamic'
@@ -19,8 +19,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'GOOGLE_CALENDAR_ICS_URLS is missing or invalid.' }, { status: 500 })
   }
   try {
-    const days = buildAgenda(await fetchFeeds(urls), new Date(), tz, 3, offset)
-    return NextResponse.json({ days })
+    const view = buildCalendarView(await fetchFeeds(urls), new Date(), tz, 3, offset)
+    // Show whatever loaded; only fail when no calendar did.
+    if (!view.calendars.some((c) => c.ok)) {
+      return NextResponse.json({ error: 'Could not load calendar.' }, { status: 502 })
+    }
+    return NextResponse.json(view)
   } catch (error) {
     console.error('calendar:', error)
     return NextResponse.json({ error: 'Could not load calendar.' }, { status: 502 })

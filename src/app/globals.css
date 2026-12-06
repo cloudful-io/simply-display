@@ -226,5 +226,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .agenda-nav { display: flex; align-items: center; gap: 10px; }
 .agenda-range { font-size: 1.1rem; font-weight: 600; min-width: 9.5rem; text-align: center; }
 .agenda-nav .chip { margin-left: auto; }
+.calendar-legend { list-style: none; margin: -4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.95rem; color: var(--muted); }
+.calendar-legend li { display: flex; align-items: center; gap: 8px; }
+.calendar-legend li.is-failed { opacity: 0.75; }
+.calendar-legend li.is-failed .event-dot { box-shadow: inset 0 0 0 2px var(--muted); }
+.calendar-failed { color: #fbbf24; }
 .agenda-days { display: flex; flex-direction: column; gap: 16px; transition: opacity 0.2s ease; }
 .agenda-days.is-loading { opacity: 0.45; }

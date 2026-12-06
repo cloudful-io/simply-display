@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { buildAgenda, toPlainText } from '@/lib/calendar'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { buildAgenda, buildCalendarView, fetchFeeds, toPlainText } from '@/lib/calendar'
 
 const ics = (body: string, name = 'Family') => `BEGIN:VCALENDAR
 VERSION:2.0
@@ -119,6 +119,44 @@ describe('buildAgenda', () => {
       ['Earlier', 'Home', 1],
       ['Later', 'Work', 0],
     ])
+  })
+})
+
+describe('several calendars', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const work = ics(event('w', 'DTSTART:20261205T200000Z\nDTEND:20261205T210000Z\nSUMMARY:Review'), 'Work')
+  const home = ics(event('h', 'DTSTART:20261205T150000Z\nDTEND:20261205T160000Z\nSUMMARY:Dentist'), 'Home')
+
+  it('lists every calendar with its colour index', () => {
+    expect(buildCalendarView([work, home], now, tz).calendars).toEqual([
+      { index: 0, name: 'Work', ok: true },
+      { index: 1, name: 'Home', ok: true },
+    ])
+  })
+
+  it('keeps the other calendars when one could not be fetched, without shifting indexes', () => {
+    const view = buildCalendarView([null, home], now, tz)
+    expect(view.calendars).toEqual([
+      { index: 0, name: 'Calendar 1', ok: false },
+      { index: 1, name: 'Home', ok: true },
+    ])
+    expect(view.days[0].events.map((e) => [e.title, e.calendarIndex])).toEqual([['Dentist', 1]])
+  })
+
+  it('keeps the other calendars when one feed is unreadable', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const view = buildCalendarView([work, 'not a calendar'], now, tz)
+    expect(view.calendars.map((c) => c.ok)).toEqual([true, false])
+    expect(view.days[0].events.map((e) => e.title)).toEqual(['Review'])
+  })
+
+  it('returns null for a feed that fails to download and keeps the rest', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      String(url).includes('bad') ? new Response('gone', { status: 404 }) : new Response('ICS'),
+    )
+    await expect(fetchFeeds(['https://a.test/good', 'https://a.test/bad'])).resolves.toEqual(['ICS', null])
   })
 })
 
