@@ -21,8 +21,8 @@ describe('auth', () => {
   })
 
   it('treats only the exact public paths as public', () => {
-    for (const p of ['/login', '/api/login', '/icon.svg', '/manifest.webmanifest', '/favicon.ico']) expect(isPublicPath(p)).toBe(true)
-    for (const p of ['/', '/loginx', '/login/extra', '/api/login-admin', '/api/loginx', '/icon.svgx', '/api/calendar']) {
+    for (const p of ['/login', '/api/login', '/privacy', '/terms', '/icon.svg', '/manifest.webmanifest', '/favicon.ico']) expect(isPublicPath(p)).toBe(true)
+    for (const p of ['/', '/loginx', '/login/extra', '/api/login-admin', '/api/loginx', '/icon.svgx', '/api/calendar', '/privacy/x', '/privacy/', '/terms.json', '/terms/x', '/Privacy', '/TERMS']) {
       expect(isPublicPath(p)).toBe(false)
     }
   })
