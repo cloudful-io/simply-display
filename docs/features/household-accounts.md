@@ -12,15 +12,15 @@ Simply Display today serves one family. One shared `ACCESS_TOKEN` gates the site
 - **Pairing for tablets.** A tablet shows a short code; the owner approves it from their phone. Each tablet then holds its own revocable device token. Nobody types a secret on the tablet.
 - **Per-household data.** Settings, calendars, photos and members belong to a household, and every request is limited to that household.
 
-The shared token, the secret iCal addresses and the public album link go away for product households. The current single-family deployment keeps working until it's migrated (see [Migration](#migration)).
+The shared token goes away for product households. Google calendars and picked photos become the main sources; secret iCal addresses and shared-album links stay as optional per-household settings instead of environment variables. The current single-family deployment keeps working until it's migrated (see [Migration](#migration)).
 
 ## Requirements
 
 ### Accounts
 
 - An owner can sign up and sign in with Google. No passwords are stored.
-- Each owner belongs to exactly one household at first. Inviting a second adult (a co-owner) is a later step (see [Open questions](#open-questions)).
-- An owner can delete their household. That removes its devices, settings, stored Google tokens and any uploaded photos.
+- A household has exactly one owner. Another adult's Google calendar is shown by sharing it with the owner's Google account (see [Decisions](#decisions)).
+- An owner can delete their household. That removes its devices, settings, stored Google tokens, iCal addresses and stored photo copies.
 
 ### Devices
 
@@ -38,14 +38,16 @@ The shared token, the secret iCal addresses and the public album link go away fo
 ### Data sources
 
 - **Calendars:** the owner picks calendars from their Google account; each picked calendar appears in the legend. Events, reminders and Google's own notifications come from the Google Calendar API.
-- **Photos:** the owner picks photos with the Google Photos Picker. They can add or replace photos later, from the settings page.
+- **Other calendars:** the owner can also add a secret iCal address for a calendar outside Google (Apple iCloud, Outlook). It appears in the legend like any other calendar and uses today's iCal parser.
+- **Photos:** the owner picks photos with the Google Photos Picker. Picker links expire after about an hour, so the app stores screen-sized copies. Picking again adds or replaces photos; changes made later in Google Photos (new photos in an album, deletions) don't reach the app.
+- **Shared album (optional):** the owner can also add a public shared-album link, as today. It updates on its own, but it reads an unofficial page and may stop working without notice.
 - **Weather and location:** unchanged. These run in the browser with no keys.
 
 ### Settings
 
 The settings that are environment variables today move to a settings page, per household:
 
-- family members and nicknames;
+- family members and nicknames (still used as `@Name` tags on events; no child profiles);
 - temperature unit;
 - fallback location;
 - idle and slide timing.
@@ -53,7 +55,7 @@ The settings that are environment variables today move to a settings page, per h
 ### Security and privacy
 
 - Every API request is resolved to one household (from a device token or an owner session). Data from another household is never returned.
-- Google refresh tokens are encrypted at rest with a key held outside the database.
+- Google refresh tokens and secret iCal addresses are encrypted at rest with a key held outside the database.
 - Device tokens and pairing codes are stored only as hashes.
 - Pairing and sign-in endpoints are rate-limited per IP address and per code.
 - The app asks Google only for read-only calendar access and the Photos Picker. It never asks for write access.
@@ -111,13 +113,13 @@ The owner's **Devices** page lists each tablet with its name, when it was paired
 
 | Table | Key fields |
 | --- | --- |
-| `households` | id, name, created_at, settings (JSON: members, units, fallback location, timing) |
-| `owners` | id, household_id, google_sub, email, created_at |
+| `households` | id, name, created_at, settings (JSON: members, units, fallback location, timing, shared-album link) |
+| `owners` | id, household_id (unique: one owner per household), google_sub, email, created_at |
 | `google_grants` | owner_id, encrypted_refresh_token, scopes, updated_at |
 | `devices` | id, household_id, name, token_hash, created_at, last_seen_at, revoked_at |
 | `pairing_codes` | code_hash, device_nonce, expires_at, approved_device_id, attempts |
-| `calendars` | household_id, google_calendar_id, display_name, position (colour index) |
-| `photos` | household_id, source (`picker` / `upload`), media_ref, width, height, position |
+| `calendars` | household_id, source (`google` / `ical`), google_calendar_id or encrypted_ical_url, display_name, position (colour index) |
+| `photos` | household_id, picker_media_id, storage_key (the stored screen-sized copy), width, height, position, picked_at |
 
 ### Request flow
 
@@ -145,7 +147,7 @@ The owner's **Devices** page lists each tablet with its name, when it was paired
   - a demo video of each scope in use.
 
   Before verification, testing is limited to 100 test users.
-- **Photos:** the Picker returns the media items the user chose. The server stores references to those items (and copies them if the Picker's access window requires it). The slideshow keeps sizing images for the screen as it does today.
+- **Photos:** the Picker returns the media items the user chose, with links that expire after about an hour. The server downloads each one once, stores a screen-sized copy, and serves the slideshow from those copies. The Picker can't watch an album for changes, so new photos need another pick. A household's shared-album link, if set, is read the way it is today.
 
 ### Technology (suggested)
 
@@ -155,6 +157,7 @@ The owner's **Devices** page lists each tablet with its name, when it was paired
 | Database | Postgres (Neon via Vercel) | Free tier; fits Vercel |
 | Encryption | AES-GCM with a key in an environment variable | Refresh tokens unreadable from a database dump |
 | Rate limiting | Upstash Redis or a Postgres-based counter | Shared across serverless instances |
+| Photo storage | Vercel Blob (private), one folder per household | Picker links expire; copies are deleted with the household |
 
 ## Migration
 
@@ -176,25 +179,36 @@ Each step can ship on its own while single-household mode keeps working.
 ## Constraints
 
 - Google OAuth verification is required before anyone outside the test-user list can sign in. It can take several weeks and needs a public privacy policy and a verified domain.
-- Google no longer lets apps read a user's whole photo library. Only photos picked through the Picker (or uploaded to the app) can be shown.
+- Google no longer lets apps read a user's whole photo library or albums. Through official APIs, only photos picked through the Picker can be shown, and they don't follow later album changes.
+- The shared-album link relies on an unofficial page. It can break without notice and isn't covered by Google's review.
 - Vercel's Hobby plan doesn't allow commercial use. A paid product needs the Pro plan or another host.
 - Each household's Google API quota use grows with the number of tablets and the refresh rate. That's why calendar responses are cached per household.
 
 ## Out of scope
 
 - Editing calendar events from the tablet.
-- Calendar providers other than Google (Apple iCloud, Outlook) — possible later through their own APIs or ICS.
+- Other calendar providers' own APIs (Apple iCloud, Outlook); their calendars can be added by iCal address.
+- More than one owner per household.
+- Child profiles (chores, per-child views); members stay as tags.
 - Billing and subscriptions.
 - Chores, lists and meal plans.
 - Native apps; the product stays a web app added to the home screen.
 
+## Decisions
+
+Decided 2026-12-06 (issue #17).
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| More than one owner per household? | No. One owner per household. | Keeps sign-in, permissions and Google grants simple. Another parent shares their Google calendar with the owner's account instead. |
+| Kids as profiles or tags? | Tags. Members stay `@Name` tags with badges, edited on the settings page. | Today's tagging works and needs no new data. Profiles can come later if chores or per-child views are added. |
+| Copy photos or reference Picker items? | Copy. Store screen-sized copies of picked photos; also allow an optional shared-album link. | Picker links expire after about an hour, so an always-on slideshow needs its own copies. The shared-album link keeps today's self-updating album for owners who want it, accepting that it's unofficial. |
+| Product name? | Simply Display. | Already in use; no reason to change. |
+| Keep iCal support? | Yes, as an extra source next to the Google Calendar API, with addresses stored encrypted. | Lets households show Apple iCloud and Outlook calendars, reusing today's parser. |
+
 ## Open questions
 
-- [ ] Should a household have more than one owner (for example both parents), and can each connect their own Google calendars?
-- [ ] Should kids have profiles (for filtering or chores) or stay as tags only?
-- [ ] Copy photos to the app's own storage, or reference Picker items only? This affects cost, privacy and whether photos survive the Picker's access window.
-- [ ] Domain and product name for the OAuth consent screen and verification.
-- [ ] Do we keep ICS support for non-Google calendars?
+- [ ] Domain for the product. Needed before the Google sign-in screen can be finalised and verified (#18) and before launch. Testing can use the current Vercel address meanwhile.
 
 ## Related documents
 
