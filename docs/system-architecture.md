@@ -73,6 +73,11 @@ flowchart LR
 | `weather.ts` | Forecast request and parsing, weather codes, compass points, place names, city search |
 | `chart.ts` | Axis scales, hour/weekday labels, page titles |
 | `dates.ts` | Day keys per time zone, date arithmetic, time-zone validation |
+| `mode.ts` | `appMode()`: `household` when `DATABASE_URL` is set, otherwise `single`. Nothing switches on it yet; household features check it as they land |
+| `db/client.ts` | `getDb()`: a shared `pg` pool, household mode only. The driver is loaded on first use, so single-household mode never loads or connects to a database |
+| `db/migrate.ts`, `db/migrations/` | Versioned SQL migrations, applied in order, each in a transaction under an advisory lock and recorded in `schema_migrations` with a checksum. Re-running applies nothing; editing an applied file is an error |
+| `db/entry.ts` | The only lookups that run before a household is known: an owner by Google account, a device by token hash, and sign-up (household and owner together). Each returns a `HouseholdId` |
+| `db/households.ts` | Everything else: household, owner, Google grant, devices, calendars and photos. Every helper takes a `HouseholdId` and every query filters by it |
 
 ## Configuration
 
@@ -88,6 +93,7 @@ All settings are environment variables. On Vercel they're set for Production; a 
 | `FALLBACK_LATITUDE`, `FALLBACK_LONGITUDE`, `FALLBACK_LOCATION_NAME` | No | Location used when the tablet won't share its own |
 | `IDLE_SECONDS` | No | Seconds without touches before returning to photos (default 60) |
 | `SLIDE_SECONDS` | No | Seconds per photo (default 15) |
+| `DATABASE_URL` | No | Postgres connection string. Setting it switches on household mode (`appMode()`), which has no visible effect yet. Not set in production until the first household moves over (#31) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Not yet used | Google OAuth web client for household sign-in (#18). Production on Vercel and the owner's `.env.local` only; read once sign-in lands (#20). Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://simply-display.vercel.app/api/auth/callback/google` |
 
 ## Deployment
@@ -156,6 +162,7 @@ All settings are environment variables. On Vercel they're set for Production; a 
 | Charts | Hand-drawn SVG, no chart library | Three small charts; full control over touch readout, labels and colours |
 | State | React state and refs only | Small app; no global store needed |
 | Lint, types and tests | ESLint (`eslint-config-next`), `tsc`, Vitest | |
+| Database | Postgres (Neon via Vercel suggested), `pg` driver, plain SQL migrations; PGlite in tests | `pg` works with Neon's pooled connection string from serverless functions. SQL files keep the schema readable and need no code generation. PGlite runs a real Postgres engine inside the tests, so CI needs no database service |
 | Hosting | Vercel (Hobby), connected to GitHub | Free; automatic deploys from `main` and preview builds per pull request |
 
 ## Cross-cutting requirements
@@ -211,6 +218,9 @@ All settings are environment variables. On Vercel they're set for Production; a 
 | Reminders only from the feed's `VALARM` blocks | Accepted | Google's own notifications would need the Calendar API and OAuth; not worth it for one family |
 | Strict security headers and a private-by-default gate | Accepted | From the security review: content policy, no framing, exact public paths, minimum token length, request timeouts |
 | Vercel Hobby with a public repository | Accepted | Hobby can't deploy private organization repositories; the repository holds no secrets |
+| Household mode switched by `DATABASE_URL` | Accepted | One switch; the single-family deployment keeps working unchanged until it's migrated (#20) |
+| Household data only through household-scoped helpers | Accepted | A `HouseholdId` type that only `db/entry.ts` produces, and a `household_id` condition in every query, so one household can't read another's rows (#20) |
+| Plain SQL migrations and `pg` rather than an ORM | Accepted | Small schema; readable SQL, no generated code, one runtime dependency (#20) |
 
 ## Constraints and open questions
 
