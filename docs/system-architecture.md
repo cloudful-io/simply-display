@@ -88,6 +88,7 @@ All settings are environment variables. On Vercel they're set for Production; a 
 | `FALLBACK_LATITUDE`, `FALLBACK_LONGITUDE`, `FALLBACK_LOCATION_NAME` | No | Location used when the tablet won't share its own |
 | `IDLE_SECONDS` | No | Seconds without touches before returning to photos (default 60) |
 | `SLIDE_SECONDS` | No | Seconds per photo (default 15) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Not yet used | Google OAuth web client for household sign-in (#18). Production on Vercel and the owner's `.env.local` only; read once sign-in lands (#20). Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://simply-display.vercel.app/api/auth/callback/google` |
 
 ## Deployment
 
