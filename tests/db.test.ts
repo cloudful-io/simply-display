@@ -1,0 +1,211 @@
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { getDb } from '@/lib/db/client'
+import { createHouseholdWithOwner, findDeviceByTokenHash, findOwnerByGoogleSub, type OwnerEntry } from '@/lib/db/entry'
+import {
+  addCalendar,
+  addDevice,
+  addPhoto,
+  deleteHousehold,
+  getGoogleGrant,
+  getHousehold,
+  getOwner,
+  listCalendars,
+  listDevices,
+  listPhotos,
+  renameDevice,
+  revokeDevice,
+  saveGoogleGrant,
+  updateHouseholdSettings,
+} from '@/lib/db/households'
+import { migrate, MIGRATIONS_DIR } from '@/lib/db/migrate'
+import type { Db, HouseholdId } from '@/lib/db/sql'
+import { appMode } from '@/lib/mode'
+import { freshDb } from './helpers/pglite'
+
+const bytes = (text: string) => Buffer.from(text)
+const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv
+const HOUSEHOLD_TABLES = ['households', 'owners', 'google_grants', 'devices', 'calendars', 'photos'] as const
+
+describe('appMode', () => {
+  it('is household only when DATABASE_URL is set', () => {
+    expect(appMode(env({}))).toBe('single')
+    expect(appMode(env({ DATABASE_URL: '' }))).toBe('single')
+    expect(appMode(env({ DATABASE_URL: '   ' }))).toBe('single')
+    expect(appMode(env({ DATABASE_URL: 'postgres://localhost/simply' }))).toBe('household')
+  })
+
+  it('has no database in single-household mode', async () => {
+    await expect(getDb(env({}))).rejects.toThrow(/single-household mode/)
+  })
+})
+
+describe('migrations', { timeout: 60_000 }, () => {
+  it('run on a fresh database, then do nothing the second time', async () => {
+    const { db, close } = await freshDb()
+    try {
+      expect(await migrate(db)).toEqual(['0001_households'])
+      expect(await migrate(db)).toEqual([])
+      const { rows } = await db.query<{ table_name: string }>(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY table_name",
+      )
+      expect(rows.map((r) => r.table_name)).toEqual([
+        'calendars',
+        'devices',
+        'google_grants',
+        'households',
+        'owners',
+        'pairing_codes',
+        'photos',
+        'schema_migrations',
+      ])
+    } finally {
+      await close()
+    }
+  })
+
+  it('refuse a migration that changed after it was applied', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'migrations-'))
+    const { db, close } = await freshDb()
+    try {
+      await cp(MIGRATIONS_DIR, dir, { recursive: true })
+      await migrate(db, dir)
+      await writeFile(join(dir, '0001_households.sql'), '-- edited\n', { flag: 'a' })
+      await expect(migrate(db, dir)).rejects.toThrow(/0001_households changed/)
+    } finally {
+      await close()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('roll back a migration that fails, so it runs again next time', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'migrations-'))
+    const { db, close } = await freshDb()
+    try {
+      await writeFile(join(dir, '0001_good.sql'), 'CREATE TABLE a (id int);')
+      await writeFile(join(dir, '0002_bad.sql'), 'CREATE TABLE b (id int); SELECT * FROM missing;')
+      await expect(migrate(db, dir)).rejects.toThrow()
+      const { rows } = await db.query("SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = 'b'")
+      expect(rows).toHaveLength(0)
+      await writeFile(join(dir, '0002_bad.sql'), 'CREATE TABLE b (id int);')
+      expect(await migrate(db, dir)).toEqual(['0002_bad'])
+    } finally {
+      await close()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('household data', { timeout: 60_000 }, () => {
+  let db: Db
+  let close: () => Promise<void>
+  let a: OwnerEntry
+  let b: OwnerEntry
+  let aDevice: string
+  let bDevice: string
+
+  /** Gives each household one of everything, tagged with its letter. */
+  async function fill(id: HouseholdId, tag: string): Promise<string> {
+    await saveGoogleGrant(db, id, { encryptedRefreshToken: bytes(`grant-${tag}`), scopes: [`scope-${tag}`] })
+    await addCalendar(db, id, { source: 'google', googleCalendarId: `cal-${tag}@group`, displayName: `Google ${tag}`, position: 0 })
+    await addCalendar(db, id, { source: 'ical', encryptedIcalUrl: bytes(`ical-${tag}`), displayName: `iCal ${tag}`, position: 1 })
+    await addPhoto(db, id, { pickerMediaId: `media-${tag}`, storageKey: `${tag}/photo.jpg`, width: 1600, height: 1200, position: 0 })
+    await updateHouseholdSettings(db, id, { members: [`Member ${tag}`] })
+    return (await addDevice(db, id, { name: `Tablet ${tag}`, tokenHash: bytes(`token-${tag}`) })).id
+  }
+
+  async function countFor(table: (typeof HOUSEHOLD_TABLES)[number], id: HouseholdId): Promise<number> {
+    const where =
+      table === 'households'
+        ? 'id = $1'
+        : table === 'google_grants'
+          ? 'owner_id IN (SELECT id FROM owners WHERE household_id = $1)'
+          : 'household_id = $1'
+    const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE ${where}`, [id])
+    return rows[0].n
+  }
+
+  beforeAll(async () => {
+    ;({ db, close } = await freshDb())
+    await migrate(db)
+    a = await createHouseholdWithOwner(db, { name: 'Household A', googleSub: 'sub-a', email: 'a@example.com' })
+    b = await createHouseholdWithOwner(db, { name: 'Household B', googleSub: 'sub-b', email: 'b@example.com' })
+    aDevice = await fill(a.householdId, 'A')
+    bDevice = await fill(b.householdId, 'B')
+  }, 60_000)
+
+  afterAll(async () => {
+    await close()
+  })
+
+  it('finds a household from its owner or a device token', async () => {
+    expect(await findOwnerByGoogleSub(db, 'sub-a')).toEqual(a)
+    expect(await findOwnerByGoogleSub(db, 'sub-missing')).toBeNull()
+    expect(await findDeviceByTokenHash(db, bytes('token-B'))).toEqual({ householdId: b.householdId, deviceId: bDevice, name: 'Tablet B' })
+    expect(await findDeviceByTokenHash(db, bytes('token-missing'))).toBeNull()
+  })
+
+  it("returns only the asking household's rows", async () => {
+    for (const [entry, tag] of [
+      [a, 'A'],
+      [b, 'B'],
+    ] as const) {
+      const id = entry.householdId
+      expect((await getHousehold(db, id))?.settings).toEqual({ members: [`Member ${tag}`] })
+      expect((await getOwner(db, id))?.googleSub).toBe(`sub-${tag.toLowerCase()}`)
+      const grant = await getGoogleGrant(db, id)
+      expect(grant?.encryptedRefreshToken.toString()).toBe(`grant-${tag}`)
+      expect(grant?.scopes).toEqual([`scope-${tag}`])
+      expect((await listDevices(db, id)).map((d) => d.name)).toEqual([`Tablet ${tag}`])
+      expect((await listCalendars(db, id)).map((c) => c.displayName)).toEqual([`Google ${tag}`, `iCal ${tag}`])
+      expect((await listPhotos(db, id)).map((p) => p.storageKey)).toEqual([`${tag}/photo.jpg`])
+    }
+  })
+
+  it("can't change another household's devices", async () => {
+    expect(await renameDevice(db, a.householdId, bDevice, 'Taken over')).toBe(false)
+    expect(await revokeDevice(db, a.householdId, bDevice)).toBe(false)
+    expect(await renameDevice(db, a.householdId, 'not-a-uuid', 'x')).toBe(false)
+    const [device] = await listDevices(db, b.householdId)
+    expect(device).toMatchObject({ name: 'Tablet B', revokedAt: null })
+
+    expect(await renameDevice(db, a.householdId, aDevice, 'Kitchen')).toBe(true)
+    expect((await listDevices(db, a.householdId))[0].name).toBe('Kitchen')
+  })
+
+  it('stops finding a revoked device', async () => {
+    const extra = await addDevice(db, b.householdId, { name: 'Spare', tokenHash: bytes('token-spare') })
+    expect(await findDeviceByTokenHash(db, bytes('token-spare'))).not.toBeNull()
+    expect(await revokeDevice(db, b.householdId, extra.id)).toBe(true)
+    expect(await findDeviceByTokenHash(db, bytes('token-spare'))).toBeNull()
+  })
+
+  it('allows only one owner per household', async () => {
+    await expect(
+      db.query('INSERT INTO owners (household_id, google_sub, email) VALUES ($1, $2, $3)', [a.householdId, 'sub-second', 'x@example.com']),
+    ).rejects.toThrow(/unique/i)
+  })
+
+  it('rejects a calendar that mixes Google and iCal fields', async () => {
+    await expect(
+      db.query(
+        "INSERT INTO calendars (household_id, source, google_calendar_id, encrypted_ical_url, display_name, position) VALUES ($1, 'google', 'x', $2, 'Mixed', 2)",
+        [a.householdId, bytes('ical')],
+      ),
+    ).rejects.toThrow(/check/i)
+  })
+
+  it("deletes everything a household owns with it, and nothing of another's", async () => {
+    expect(await deleteHousehold(db, a.householdId)).toBe(true)
+    for (const table of HOUSEHOLD_TABLES) {
+      expect(await countFor(table, a.householdId), table).toBe(0)
+      expect(await countFor(table, b.householdId), table).toBeGreaterThan(0)
+    }
+    // A's grant can't be counted through its (deleted) owner, so count every grant: only B's is left.
+    expect((await db.query<{ n: number }>('SELECT count(*)::int AS n FROM google_grants')).rows[0].n).toBe(1)
+    expect(await findOwnerByGoogleSub(db, 'sub-a')).toBeNull()
+    expect(await deleteHousehold(db, a.householdId)).toBe(false)
+  })
+})
