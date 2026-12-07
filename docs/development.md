@@ -19,3 +19,7 @@
 - Typecheck: `npm run typecheck`
 - Tests: `npm test`
 - Build: `npm run build`
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs lint, typecheck, tests and build on every pull request and every push to `main`, using Node 24 and no secrets. `main` is protected: changes land through a pull request, and that check ("Lint, typecheck, test and build") must pass before merging.
