@@ -31,7 +31,15 @@ export function authMode(env: NodeJS.ProcessEnv = process.env): AuthMode {
 }
 
 /** Pages and files anyone may load: matched exactly, so a new route can't become public by its name. */
-const PUBLIC_PATHS = new Set(['/login', '/api/login', '/favicon.ico', '/manifest.webmanifest', '/icon.svg'])
+const PUBLIC_PATHS = new Set([
+  '/login',
+  '/api/login',
+  '/privacy',
+  '/terms',
+  '/favicon.ico',
+  '/manifest.webmanifest',
+  '/icon.svg',
+])
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.has(pathname)

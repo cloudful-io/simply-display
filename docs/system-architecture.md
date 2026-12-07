@@ -35,8 +35,9 @@ flowchart LR
 
 | Component | Responsibility | Interfaces |
 | --- | --- | --- |
-| `src/proxy.ts` | Auth gate for every route except Next.js build assets and an exact list of public paths (`/login`, `/api/login`, icons, manifest); pages redirect to `/login`, APIs answer 401 | Cookie `sd_auth` |
+| `src/proxy.ts` | Auth gate for every route except Next.js build assets and an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`, APIs answer 401 | Cookie `sd_auth` |
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
+| `src/app/privacy/page.tsx`, `src/app/terms/page.tsx` | Static privacy policy and terms (drafts pending legal review), public in every auth mode | None |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days); 503 when the token isn't set up | `POST` form `token` → 303 to `/` or `/login?error=1` |
 | `src/app/api/photos` | Lists album photos, cached 1 h in server memory | `GET` → `{ photos: Photo[] }` |
 | `src/app/api/calendar` | Fetches all ICS feeds, builds three days, and tags events with family members | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads |
@@ -63,7 +64,7 @@ flowchart LR
 
 | Module | Responsibility |
 | --- | --- |
-| `auth.ts` | Token digest, constant-time comparison, auth mode (open / locked / misconfigured, including the minimum token length), exact list of public paths |
+| `auth.ts` | Token digest, constant-time comparison, auth mode (open / locked / misconfigured, including the minimum token length), exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest) |
 | `config.ts` | Environment settings: client config (including family members), calendar URLs, family members with nicknames |
 | `photos.ts` | Album page parsing, link validation, cache, 10-second request timeout |
 | `calendar.ts` | Fetching feeds independently (10-second timeout each), ICS expansion into days, event details and reminders, HTML-to-text for notes, member tagging, `MAX_DAY_OFFSET` |
