@@ -23,3 +23,7 @@
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs lint, typecheck, tests and build on every pull request and every push to `main`, using Node 24 and no secrets. `main` is protected: changes land through a pull request, and that check ("Lint, typecheck, test and build") must pass before merging.
+
+## Claude cloud sessions
+
+Claude Code can work on this repository in the cloud (from claude.ai/code or the Claude mobile app), with no computer of yours running. It needs the Claude GitHub App installed on the repository. When a cloud session starts, `.claude/hooks/cloud-setup.sh` runs `npm ci` so lint, typecheck, tests and build work; on your own computer the hook does nothing. Cloud sessions get no secrets: never put `ACCESS_TOKEN` or Google addresses in a cloud environment.
