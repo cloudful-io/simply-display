@@ -90,6 +90,7 @@ All settings are environment variables. On Vercel they're set for Production; a 
 
 ## Deployment
 
+- GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and build on every pull request; `main` is protected and requires that check to pass.
 - The Vercel project is connected to the GitHub repository. A merge to `main` builds and deploys production; each pull request gets a preview build behind Vercel's own login.
 - Secrets are set for the Production environment only, so preview builds can't read the owner's data.
 - Vercel's **Redeploy** rebuilds the code of the deployment it's started from. To apply a changed setting, redeploy the newest production deployment (the latest `main`).
