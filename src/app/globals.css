@@ -124,6 +124,18 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .login a { color: #93c5fd; }
 .login .login-legal { font-size: 0.9rem; }
 
+/* ---------- Tablet pairing ---------- */
+
+.pair { min-height: 100%; display: grid; place-items: center; padding: 24px; text-align: center; }
+.pair section { width: min(520px, 100%); display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.pair h1 { margin: 0; font-weight: 500; }
+.pair p { margin: 0; color: var(--muted); }
+.pair strong { color: var(--text); font-weight: 600; }
+.pair a { color: #93c5fd; }
+.pair-code { color: var(--text) !important; font-size: clamp(2.5rem, 10vw, 4.5rem); font-weight: 600; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.pair-qr { width: min(240px, 60vw); height: auto; border-radius: 12px; }
+.pair-note { font-size: 0.9rem; }
+
 /* ---------- Household settings ---------- */
 /* body doesn't scroll (the display is fixed), so the page is its own scroll container. */
 .settings { position: fixed; inset: 0; overflow-y: auto; padding: 40px 24px 64px; }

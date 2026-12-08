@@ -35,11 +35,14 @@ flowchart LR
 
 | Component | Responsibility | Interfaces |
 | --- | --- | --- |
-| `src/proxy.ts` | Gate for every route except Next.js build assets. Single-household mode: the shared token, with an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`. Household mode: an owner session, with `/signin`, `/api/auth/*`, `/privacy`, `/terms` and icons public; pages redirect to `/signin`, and the owner's household id is passed on in the `x-simply-household` request header. APIs answer 401 in both. Decisions are in `src/lib/gate.ts` | Cookie `sd_auth`, or the Auth.js session cookie |
+| `src/proxy.ts` | Gate for every route except Next.js build assets. Single-household mode: the shared token, with an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`. Household mode: an owner session, with `/signin`, `/api/auth/*`, `/pair`, `/api/pair/start`, `/api/pair/status`, `/privacy`, `/terms` and icons public; the display (`/`) redirects to `/pair` and other pages to `/signin`, and the owner's household id is passed on in the `x-simply-household` request header. APIs answer 401 in both. Decisions are in `src/lib/gate.ts` | Cookie `sd_auth`, or the Auth.js session cookie |
 | `src/auth.ts` | Auth.js v5 configuration: Google provider (`openid email`), encrypted JWT sessions (30 days) holding the household id, which the first sign-in creates | Auth.js |
 | `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session); 404 in single-household mode | Auth.js |
 | `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google"; the owner's household with a sign-out button. Household mode only (404 otherwise) | Server actions |
 | `src/app/settings/` | The household's display settings: members and nicknames, units, fallback location, timing. Validates like the environment variables, but reports problems instead of skipping them; keeps other stored settings. Household mode only (404 otherwise) | Server action `saveSettings` |
+| `src/app/pair/` | The unpaired tablet's screen: a pairing code, a QR code for the approval page, and a fresh code when it expires. Checks every 3 seconds whether the code was approved, then opens the display. Household mode only (404 otherwise) | `/api/pair/start`, `/api/pair/status` |
+| `src/app/api/pair/start` | A new 10-minute code for this tablet, replacing any unapproved one it had. Sets the tablet's nonce cookie `sd_pair` (random, `HttpOnly`, `SameSite=Strict`, path `/api/pair`), keeping an existing one | `POST` → `{ code: "K7P-4QD", expiresAt }` |
+| `src/app/api/pair/status` | Whether the tablet's code was approved. Only the tablet holding the code's nonce gets a real answer | `POST { code }` → `{ status: "waiting" \| "approved" \| "expired" }` |
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
 | `src/app/privacy/page.tsx`, `src/app/terms/page.tsx` | Static privacy policy and terms (drafts pending legal review), public in every auth mode | None |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days); 503 when the token isn't set up | `POST` form `token` → 303 to `/` or `/login?error=1` |
@@ -81,6 +84,8 @@ flowchart LR
 | `db/client.ts` | `getDb()`: a shared `pg` pool, household mode only. The driver is loaded on first use, so single-household mode never loads or connects to a database |
 | `db/migrate.ts`, `db/migrations/` | Versioned SQL migrations, applied in order, each in a transaction under an advisory lock and recorded in `schema_migrations` with a checksum. Re-running applies nothing; editing an applied file is an error |
 | `db/entry.ts` | The only lookups that run before a household is known: an owner by Google account, a device by token hash, and sign-up (household and owner together). Each returns a `HouseholdId` |
+| `db/pairing.ts` | Pairing codes, which exist before any household approves them: create a code for a tablet's nonce, check its status, and approve it once for a device (used by #24). Only hashes of codes and nonces are stored |
+| `pairing.ts`, `pairingSecrets.ts` | Pairing-code rules shared with the tablet's screen (alphabet, length, 10-minute lifetime, reading typed codes, the approval URL); on the server only, making codes and nonces and hashing them |
 | `db/households.ts` | Everything else: household, owner, Google grant, devices, calendars and photos. Every helper takes a `HouseholdId` and every query filters by it |
 | `gate.ts`, `gateResponse.ts` | The proxy's decisions for both modes, as pure functions; household-mode configuration checks; reading the household from the Auth.js session cookie; turning a decision into a response (and stripping any `x-simply-household` the browser sent) |
 | `household.ts` | `currentHouseholdId()`: the signed-in owner's household for this request, from the proxy's header |
@@ -124,6 +129,7 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 - **`CalendarEvent`:** title, location, calendar name and index (colour), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, family members tagged with `@Name` (indexes into `FAMILY_MEMBERS`; the tags are matched on the server and tag-only lines removed from the notes), reminders (≤ 10; minutes before the start or a fixed instant; "no alert" placeholders skipped).
 - **`Forecast`:** current conditions, 3 daily entries, and 72 hourly points (temperature, weather code, day/night, chance and amount of precipitation, wind, gusts, direction).
 - **`ClientConfig`:** temperature unit, fallback location, idle and slide seconds, family members (name and badge label). It contains no secrets.
+- **Pairing code:** 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no `0/O`, `1/I/L`), shown as `K7P-4QD` and read in any case, with or without the hyphen. Stored in `pairing_codes` as a SHA-256 hash, with a hash of the tablet's nonce, an expiry 10 minutes out and, once approved, the device it created.
 
 ### Refresh
 
@@ -188,6 +194,31 @@ sequenceDiagram
 - The proxy removes any `x-simply-household` header the browser sends, then sets it from the session. Pages and routes read it with `currentHouseholdId()` and pass it to the household-scoped helpers.
 - Sign-out clears the cookie. Sessions aren't stored on the server, so a copied cookie works until it expires.
 
+### Tablet pairing (household mode)
+
+```mermaid
+sequenceDiagram
+  participant T as Tablet
+  participant P as proxy.ts
+  participant S as /api/pair
+  participant D as Postgres
+  T->>P: GET / (no session)
+  P-->>T: 307 to /pair
+  T->>S: POST /start (nonce cookie, if any)
+  S->>D: Drop the tablet's unapproved code, store hash(code), hash(nonce), expiry
+  S-->>T: K7P-4QD, expiry, Set-Cookie sd_pair (nonce)
+  loop Every 3 seconds
+    T->>S: POST /status { code } + nonce cookie
+    S->>D: Look up hash(code) with hash(nonce)
+    S-->>T: waiting / approved / expired
+  end
+  Note over T: expired → POST /start for a new code; approved → open the display
+```
+
+- A code that doesn't exist, has expired or belongs to another tablet all answer `expired`, so status checks reveal nothing about other codes. Guessing codes through `/status` is pointless without the code's nonce.
+- A code works once: approving it (#24) only succeeds while it's unexpired and unapproved. A code is reused only after its earlier holder's expired unapproved; codes expired over a day ago are deleted when new ones are made.
+- The approval page the QR code points to (`/pair/approve`) arrives with #24, the device token with #25, and rate limits on these endpoints with #26.
+
 ## Technology choices
 
 | Area | Choice | Reason / constraint |
@@ -201,6 +232,7 @@ sequenceDiagram
 | Lint, types and tests | ESLint (`eslint-config-next`), `tsc`, Vitest | |
 | Owner sign-in | Auth.js v5 (`next-auth@5.0.0-beta.32`, pinned) with the Google provider, JWT sessions | Named in the design; sessions need no extra tables. Pinned because v5 is still a beta |
 | Database | Postgres (Neon via Vercel suggested), `pg` driver, plain SQL migrations; PGlite in tests | `pg` works with Neon's pooled connection string from serverless functions. SQL files keep the schema readable and need no code generation. PGlite runs a real Postgres engine inside the tests, so CI needs no database service |
+| QR codes | `qrcode-generator` | No dependencies; drawn as one SVG path in React, so no image or inline HTML |
 | Hosting | Vercel (Hobby), connected to GitHub | Free; automatic deploys from `main` and preview builds per pull request |
 
 ## Cross-cutting requirements
@@ -212,6 +244,7 @@ sequenceDiagram
 - There is no limit on login attempts, so the token must be long: one under 24 characters, or the old example placeholder, makes the app refuse every request.
 - The gate covers every path except Next.js build assets and an exact list of public paths, so a new route is private by default.
 - Household mode: owners sign in with Google (`openid email` only, verified emails only). Their session is an encrypted cookie, and the proxy, not the browser, decides which household a request is for. Household data is only read through helpers scoped to that household.
+- Pairing codes and the tablet's nonce are stored only as hashes. A code is bound to the nonce cookie of the tablet that asked for it, so only that tablet learns whether it was approved.
 - Security headers on every response: a Content-Security-Policy listing only the hosts the app uses, no framing (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), `nosniff`, `Referrer-Policy: no-referrer`, a Permissions-Policy allowing only location, and no `X-Powered-By`.
 - Requests to Google (album and each calendar feed) time out after 10 seconds.
 - `npm run dev` listens on this computer only.
