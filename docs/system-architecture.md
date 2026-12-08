@@ -35,7 +35,10 @@ flowchart LR
 
 | Component | Responsibility | Interfaces |
 | --- | --- | --- |
-| `src/proxy.ts` | Auth gate for every route except Next.js build assets and an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`, APIs answer 401 | Cookie `sd_auth` |
+| `src/proxy.ts` | Gate for every route except Next.js build assets. Single-household mode: the shared token, with an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`. Household mode: an owner session, with `/signin`, `/api/auth/*`, `/privacy`, `/terms` and icons public; pages redirect to `/signin`, and the owner's household id is passed on in the `x-simply-household` request header. APIs answer 401 in both. Decisions are in `src/lib/gate.ts` | Cookie `sd_auth`, or the Auth.js session cookie |
+| `src/auth.ts` | Auth.js v5 configuration: Google provider (`openid email`), encrypted JWT sessions (30 days) holding the household id, which the first sign-in creates | Auth.js |
+| `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session); 404 in single-household mode | Auth.js |
+| `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google"; the owner's household with a sign-out button. Household mode only (404 otherwise) | Server actions |
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
 | `src/app/privacy/page.tsx`, `src/app/terms/page.tsx` | Static privacy policy and terms (drafts pending legal review), public in every auth mode | None |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days); 503 when the token isn't set up | `POST` form `token` → 303 to `/` or `/login?error=1` |
@@ -78,6 +81,8 @@ flowchart LR
 | `db/migrate.ts`, `db/migrations/` | Versioned SQL migrations, applied in order, each in a transaction under an advisory lock and recorded in `schema_migrations` with a checksum. Re-running applies nothing; editing an applied file is an error |
 | `db/entry.ts` | The only lookups that run before a household is known: an owner by Google account, a device by token hash, and sign-up (household and owner together). Each returns a `HouseholdId` |
 | `db/households.ts` | Everything else: household, owner, Google grant, devices, calendars and photos. Every helper takes a `HouseholdId` and every query filters by it |
+| `gate.ts`, `gateResponse.ts` | The proxy's decisions for both modes, as pure functions; household-mode configuration checks; reading the household from the Auth.js session cookie; turning a decision into a response (and stripping any `x-simply-household` the browser sent) |
+| `household.ts` | `currentHouseholdId()`: the signed-in owner's household for this request, from the proxy's header |
 
 ## Configuration
 
@@ -93,7 +98,8 @@ All settings are environment variables. On Vercel they're set for Production; a 
 | `FALLBACK_LATITUDE`, `FALLBACK_LONGITUDE`, `FALLBACK_LOCATION_NAME` | No | Location used when the tablet won't share its own |
 | `IDLE_SECONDS` | No | Seconds without touches before returning to photos (default 60) |
 | `SLIDE_SECONDS` | No | Seconds per photo (default 15) |
-| `DATABASE_URL` | No | Postgres connection string. Setting it switches on household mode (`appMode()`), which has no visible effect yet. Not set in production until the first household moves over (#31) |
+| `DATABASE_URL` | No | Postgres connection string. Setting it switches on household mode: Google sign-in for owners replaces the shared token. Not set in production until the first household moves over (#31) |
+| `AUTH_SECRET` | In household mode | Encrypts owner session cookies; at least 32 characters (`openssl rand -base64 32`). Without it, or without the Google client settings, household mode answers 503 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Not yet used | Google OAuth web client for household sign-in (#18). Production on Vercel and the owner's `.env.local` only; read once sign-in lands (#20). Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://simply-display.vercel.app/api/auth/callback/google` |
 
 ## Deployment
@@ -151,6 +157,34 @@ All settings are environment variables. On Vercel they're set for Production; a 
 - The browser words them for display: "15 minutes before" for timed events, a time on a day for all-day events ("9:00 AM the day before"), or a date and time for fixed reminders.
 - Notifications set in Google Calendar itself are not in the secret iCal feed and can't be shown.
 
+### Owner sign-in (household mode)
+
+```mermaid
+sequenceDiagram
+  participant B as Owner's browser
+  participant P as proxy.ts
+  participant A as Auth.js
+  participant G as Google
+  participant D as Postgres
+  B->>P: GET /account (no session)
+  P-->>B: 307 to /signin
+  B->>A: Sign in with Google (server action)
+  A-->>B: Redirect to Google (openid email)
+  B->>G: Choose account, consent
+  G-->>A: /api/auth/callback/google with a code
+  A->>G: Exchange code, check the ID token
+  A->>D: signInOwner: find or create the household
+  A-->>B: Encrypted session cookie (householdId), redirect to /account
+  B->>P: GET /account (session)
+  P->>P: Decode the session, set x-simply-household
+  P-->>B: Page for that household only
+```
+
+- Only Google accounts whose email Google has verified can sign in.
+- The session cookie is an encrypted JWT (`AUTH_SECRET`), `HttpOnly`, `SameSite=Lax`, and `Secure` over HTTPS. It lasts 30 days.
+- The proxy removes any `x-simply-household` header the browser sends, then sets it from the session. Pages and routes read it with `currentHouseholdId()` and pass it to the household-scoped helpers.
+- Sign-out clears the cookie. Sessions aren't stored on the server, so a copied cookie works until it expires.
+
 ## Technology choices
 
 | Area | Choice | Reason / constraint |
@@ -162,6 +196,7 @@ All settings are environment variables. On Vercel they're set for Production; a 
 | Charts | Hand-drawn SVG, no chart library | Three small charts; full control over touch readout, labels and colours |
 | State | React state and refs only | Small app; no global store needed |
 | Lint, types and tests | ESLint (`eslint-config-next`), `tsc`, Vitest | |
+| Owner sign-in | Auth.js v5 (`next-auth@5.0.0-beta.32`, pinned) with the Google provider, JWT sessions | Named in the design; sessions need no extra tables. Pinned because v5 is still a beta |
 | Database | Postgres (Neon via Vercel suggested), `pg` driver, plain SQL migrations; PGlite in tests | `pg` works with Neon's pooled connection string from serverless functions. SQL files keep the schema readable and need no code generation. PGlite runs a real Postgres engine inside the tests, so CI needs no database service |
 | Hosting | Vercel (Hobby), connected to GitHub | Free; automatic deploys from `main` and preview builds per pull request |
 
@@ -173,6 +208,7 @@ All settings are environment variables. On Vercel they're set for Production; a 
 - The cookie holds a SHA-256 digest of the token, not the token. Comparisons are constant-time.
 - There is no limit on login attempts, so the token must be long: one under 24 characters, or the old example placeholder, makes the app refuse every request.
 - The gate covers every path except Next.js build assets and an exact list of public paths, so a new route is private by default.
+- Household mode: owners sign in with Google (`openid email` only, verified emails only). Their session is an encrypted cookie, and the proxy, not the browser, decides which household a request is for. Household data is only read through helpers scoped to that household.
 - Security headers on every response: a Content-Security-Policy listing only the hosts the app uses, no framing (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), `nosniff`, `Referrer-Policy: no-referrer`, a Permissions-Policy allowing only location, and no `X-Powered-By`.
 - Requests to Google (album and each calendar feed) time out after 10 seconds.
 - `npm run dev` listens on this computer only.
@@ -220,6 +256,7 @@ All settings are environment variables. On Vercel they're set for Production; a 
 | Vercel Hobby with a public repository | Accepted | Hobby can't deploy private organization repositories; the repository holds no secrets |
 | Household mode switched by `DATABASE_URL` | Accepted | One switch; the single-family deployment keeps working unchanged until it's migrated (#20) |
 | Household data only through household-scoped helpers | Accepted | A `HouseholdId` type that only `db/entry.ts` produces, and a `household_id` condition in every query, so one household can't read another's rows (#20) |
+| Auth.js v5 beta with JWT sessions for owner sign-in | Accepted | The design named Auth.js; chosen over Better Auth and a hand-written flow (#21). No session tables; sign-out can't revoke a copied cookie before it expires |
 | Plain SQL migrations and `pg` rather than an ORM | Accepted | Small schema; readable SQL, no generated code, one runtime dependency (#20) |
 
 ## Constraints and open questions

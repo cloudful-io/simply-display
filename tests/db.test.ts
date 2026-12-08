@@ -3,7 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getDb } from '@/lib/db/client'
-import { createHouseholdWithOwner, findDeviceByTokenHash, findOwnerByGoogleSub, type OwnerEntry } from '@/lib/db/entry'
+import {
+  createHouseholdWithOwner,
+  findDeviceByTokenHash,
+  findOwnerByGoogleSub,
+  NEW_HOUSEHOLD_NAME,
+  signInOwner,
+  type OwnerEntry,
+} from '@/lib/db/entry'
 import {
   addCalendar,
   addDevice,
@@ -207,5 +214,48 @@ describe('household data', { timeout: 60_000 }, () => {
     expect((await db.query<{ n: number }>('SELECT count(*)::int AS n FROM google_grants')).rows[0].n).toBe(1)
     expect(await findOwnerByGoogleSub(db, 'sub-a')).toBeNull()
     expect(await deleteHousehold(db, a.householdId)).toBe(false)
+  })
+})
+
+describe('owner sign-in', { timeout: 60_000 }, () => {
+  let db: Db
+  let close: () => Promise<void>
+
+  beforeAll(async () => {
+    ;({ db, close } = await freshDb())
+    await migrate(db)
+  }, 60_000)
+
+  afterAll(async () => {
+    await close()
+  })
+
+  it('creates a household on the first sign-in and finds it after', async () => {
+    const first = await signInOwner(db, { googleSub: 'sub-new', email: 'new@example.com' })
+    expect((await getHousehold(db, first.householdId))?.name).toBe(NEW_HOUSEHOLD_NAME)
+    expect(await signInOwner(db, { googleSub: 'sub-new', email: 'new@example.com' })).toEqual(first)
+    const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM households')
+    expect(rows[0].n).toBe(1)
+  })
+
+  it("keeps the owner's email in step with Google", async () => {
+    const before = await signInOwner(db, { googleSub: 'sub-moved', email: 'old@example.com' })
+    const after = await signInOwner(db, { googleSub: 'sub-moved', email: 'new-address@example.com' })
+    expect(after).toEqual({ ...before, email: 'new-address@example.com' })
+    expect((await getOwner(db, before.householdId))?.email).toBe('new-address@example.com')
+  })
+
+  it('settles two first sign-ins at once on one household', async () => {
+    // The other sign-in wins between our lookup and our insert: our lookup sees nothing, our insert collides.
+    const winner = await createHouseholdWithOwner(db, { name: 'Winner', googleSub: 'sub-race', email: 'race@example.com' })
+    let lookups = 0
+    const racing: Db = {
+      ...db,
+      query: (text, params) =>
+        text.startsWith('SELECT household_id, id, email FROM owners') && lookups++ === 0
+          ? Promise.resolve({ rows: [] })
+          : db.query(text, params),
+    }
+    expect(await signInOwner(racing, { googleSub: 'sub-race', email: 'race@example.com' })).toEqual(winner)
   })
 })

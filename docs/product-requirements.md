@@ -72,6 +72,9 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] In production every page and API requires a cookie set by entering `ACCESS_TOKEN` once on `/login`; the cookie lasts 400 days.
   - [x] Production without `ACCESS_TOKEN` refuses all requests. In development, an unset token leaves the app open.
   - [x] A token under 24 characters, or the old example placeholder, is refused in every environment.
+  - [x] Household mode (`DATABASE_URL` set): owners sign in with Google on `/signin`, asking only for `openid` and `email`; the first sign-in creates their household. Pages and APIs need an owner session (pages go to `/signin`, APIs answer 401); the shared-token login is retired there. Sessions last 30 days.
+  - [x] Single-household mode: `/signin`, `/account` and the Auth.js routes answer 404, and the token login is unchanged.
+  - [ ] Household mode: tablets get in with a paired device token (#23–#26).
 
 ### PR-6: Hosting and deployment
 - **Priority:** Must
@@ -87,7 +90,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Accessibility:** icon-only buttons have names for screen readers and hover tooltips; every chart has a keyboard readout and a table view; colour is never the only way to tell things apart (chart legends and labels, calendar names in the legend, initials in member badges); chart and badge colours pass colour-blind separation checks against the panel background, and badge letters have at least 5.3:1 contrast.
 - **Touch:** icon buttons are 40–44 px; text buttons ("Today", "My location") are about 35 px; swipes don't also open the event they start on.
 - **Privacy:** location sent to third-party services is rounded to about 1 km; event notes are shown as plain text only; member tags are read on the server and tag-only lines are not sent to the tablet.
-- **Security:** strict browser security headers (content policy limited to the services the app uses, no framing), a login gate that is private by default, and a development server reachable only from the developer's computer.
+- **Security:** strict browser security headers (content policy limited to the services the app uses, no framing), a login gate that is private by default, and a development server reachable only from the developer's computer. In household mode, owner sessions are encrypted cookies, only Google accounts with a verified email can sign in, and the household a request belongs to is set by the server, never by the browser.
 
 ## Constraints and assumptions
 

@@ -45,6 +45,28 @@ export async function createHouseholdWithOwner(
   })
 }
 
+export const NEW_HOUSEHOLD_NAME = 'My household'
+
+/**
+ * Owner sign-in: the owner's household, created on their first sign-in. Keeps the stored email in
+ * step with Google's. If two first sign-ins race, the loser finds the winner's household.
+ */
+export async function signInOwner(db: Db, input: { googleSub: string; email: string }): Promise<OwnerEntry> {
+  const existing = await findOwnerByGoogleSub(db, input.googleSub)
+  if (existing) {
+    if (existing.email === input.email) return existing
+    await db.query('UPDATE owners SET email = $2 WHERE id = $1', [existing.ownerId, input.email])
+    return { ...existing, email: input.email }
+  }
+  try {
+    return await createHouseholdWithOwner(db, { name: NEW_HOUSEHOLD_NAME, ...input })
+  } catch (error) {
+    const raced = await findOwnerByGoogleSub(db, input.googleSub)
+    if (raced) return raced
+    throw error
+  }
+}
+
 /** A tablet's request: the household of the device with this token hash, unless it was revoked. */
 export async function findDeviceByTokenHash(db: Db, tokenHash: Uint8Array): Promise<DeviceEntry | null> {
   const { rows } = await db.query<{ household_id: string; id: string; name: string }>(

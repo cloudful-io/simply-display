@@ -1,26 +1,25 @@
-import { NextResponse, type NextRequest } from 'next/server'
-import { AUTH_COOKIE, authMode, isPublicPath, isValidCookie, MIN_TOKEN_LENGTH } from '@/lib/auth'
+import type { NextRequest } from 'next/server'
+import { AUTH_COOKIE, authMode, isValidCookie } from '@/lib/auth'
+import { householdConfigProblem, householdGate, singleHouseholdGate, type GateDecision } from '@/lib/gate'
+import { ownerHouseholdId, respond } from '@/lib/gateResponse'
+import { appMode } from '@/lib/mode'
 
 export async function proxy(request: NextRequest) {
-  if (isPublicPath(request.nextUrl.pathname)) return NextResponse.next()
-  const mode = authMode()
-  if (mode === 'open') return NextResponse.next()
-  if (mode === 'misconfigured') {
-    return new NextResponse(
-      `ACCESS_TOKEN is missing, too short (under ${MIN_TOKEN_LENGTH} characters) or the example placeholder.`,
-      { status: 503 },
-    )
+  return respond(request, await decide(request))
+}
+
+async function decide(request: NextRequest): Promise<GateDecision> {
+  const { pathname } = request.nextUrl
+  if (appMode() === 'single') {
+    const mode = authMode()
+    const tokenValid = mode === 'locked' && (await isValidCookie(request.cookies.get(AUTH_COOKIE)?.value, process.env.ACCESS_TOKEN!))
+    return singleHouseholdGate({ pathname, authMode: mode, tokenValid })
   }
-  if (await isValidCookie(request.cookies.get(AUTH_COOKIE)?.value, process.env.ACCESS_TOKEN!)) {
-    return NextResponse.next()
-  }
-  if (request.nextUrl.pathname.startsWith('/api/')) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
-  return NextResponse.redirect(new URL('/login', request.url))
+  const configProblem = householdConfigProblem()
+  return householdGate({ pathname, configProblem, householdId: configProblem ? null : await ownerHouseholdId(request) })
 }
 
 export const config = {
-  // Every request except Next.js build assets; public pages are listed exactly in isPublicPath.
+  // Every request except Next.js build assets; public pages are listed exactly in src/lib/gate.ts and src/lib/auth.ts.
   matcher: ['/((?!_next/static/|_next/image).*)'],
 }
