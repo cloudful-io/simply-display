@@ -21,6 +21,7 @@ let signedIn: HouseholdId | null = null
 vi.mock('@/lib/db/client', () => ({ getDb: () => Promise.resolve(db) }))
 vi.mock('@/lib/household', () => ({ currentHouseholdId: () => Promise.resolve(signedIn) }))
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers({ 'x-forwarded-for': '203.0.113.7' })) }))
 
 beforeAll(async () => {
   ;({ db, close } = await freshDb())

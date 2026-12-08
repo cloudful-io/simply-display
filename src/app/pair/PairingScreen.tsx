@@ -10,6 +10,12 @@ type Pairing = { code: string; expiresAt: number; origin: string }
 
 const RETRY_MS = 5000
 
+/** After a 429, how long the server asked us to wait (at least the usual retry). */
+function waitFor(response: Response): number {
+  const seconds = Number(response.headers.get('Retry-After'))
+  return Number.isFinite(seconds) && seconds > 0 ? Math.max(seconds * 1000, RETRY_MS) : RETRY_MS
+}
+
 /**
  * Shows a pairing code and its QR code, asks whether it was approved every few seconds, and gets a
  * new code when it expires. Once approved it opens the display.
@@ -28,6 +34,7 @@ export default function PairingScreen() {
     async function fresh() {
       try {
         const response = await fetch('/api/pair/start', { method: 'POST', cache: 'no-store' })
+        if (response.status === 429) return later(fresh, waitFor(response))
         if (!response.ok) throw new Error(`start ${response.status}`)
         const data: { code: string; expiresAt: string } = await response.json()
         if (stopped) return
@@ -51,6 +58,7 @@ export default function PairingScreen() {
           body: JSON.stringify({ code: current.code }),
           cache: 'no-store',
         })
+        if (response.status === 429) return later(() => check(current), waitFor(response))
         if (!response.ok) throw new Error(`status ${response.status}`)
         const { status }: { status: 'waiting' | 'approved' | 'expired' } = await response.json()
         if (stopped) return

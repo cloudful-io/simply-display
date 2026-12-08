@@ -87,6 +87,7 @@ flowchart LR
 | `db/migrate.ts`, `db/migrations/` | Versioned SQL migrations, applied in order, each in a transaction under an advisory lock and recorded in `schema_migrations` with a checksum. Re-running applies nothing; editing an applied file is an error |
 | `db/entry.ts` | The only lookups that run before a household is known: an owner by Google account, a device by token hash, and sign-up (household and owner together). Each returns a `HouseholdId`. `authenticateDevice` checks a tablet's token on each request (current, or the one it replaced within 24 hours), rotates it after 30 days and updates `last_seen_at` at most once an hour |
 | `deviceToken.ts` | Device tokens: 32 random bytes in the `sd_device` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` over HTTPS, 400 days), stored as SHA-256 hashes; the rotation, grace and last-seen intervals |
+| `rateLimit.ts` | Fixed-window rate limits for pairing and sign-in, counted in the `rate_limits` table (shared by every serverless instance; keys are SHA-256 hashes of the limit and the IP address or code). Over a limit: 429 with `Retry-After`, or a "Too many tries" message on the approval form and sign-in page |
 | `db/pairing.ts` | Pairing codes, which exist before any household approves them: create a code for a tablet's nonce, check its status, and approve it once. `approvePairing` creates the device in the owner's household and marks the code approved in one transaction, or creates nothing. Only hashes of codes and nonces are stored |
 | `devices.ts` | Tablet name rules (trimmed, 1–40 characters, printable) and the "That code didn't match" message |
 | `pairing.ts`, `pairingSecrets.ts` | Pairing-code rules shared with the tablet's screen (alphabet, length, 10-minute lifetime, reading typed codes, the approval URL); on the server only, making codes and nonces and hashing them |
@@ -236,7 +237,7 @@ sequenceDiagram
 - **Missed cookie:** if the old token is still used more than 10 minutes after a rotation (within the 24 hours), the tablet evidently never stored the new token, so it's sent a fresh one and the unused token stops working.
 - **Last seen:** `last_seen_at` is written at most once an hour per device.
 - An owner session takes precedence over a device token on the same browser.
-- Rate limits on pairing and approval arrive with #26.
+- Pairing start, status checks and approval are rate-limited (see Security and privacy); the tablet waits out a 429 before trying again.
 
 ## Technology choices
 
@@ -262,6 +263,13 @@ sequenceDiagram
 - The cookie holds a SHA-256 digest of the token, not the token. Comparisons are constant-time.
 - There is no limit on login attempts, so the token must be long: one under 24 characters, or the old example placeholder, makes the app refuse every request.
 - The gate covers every path except Next.js build assets and an exact list of public paths, so a new route is private by default.
+- Household mode rate limits, per 10 minutes (generous for normal use: a tablet checks its status 200 times in 10 minutes):
+  - new pairing codes: 60 per IP address, 20 per tablet;
+  - status checks: 1,200 per IP address, 400 per code;
+  - approval attempts: 20 per IP address, 10 per code typed (every attempt counts, so a code can't be guessed);
+  - starting Google sign-in: 20 per IP address; the Auth.js routes: 60 per IP address.
+
+  The IP address is the first `x-forwarded-for` entry, which Vercel sets; it's used only for these counts.
 - Household mode: paired tablets send their own device token (32 random bytes, stored only as a SHA-256 hash, rotated after 30 days), which opens only the display and its APIs; removing a tablet revokes its token.
 - Household mode: owners sign in with Google (`openid email` only, verified emails only). Their session is an encrypted cookie, and the proxy, not the browser, decides which household a request is for. Household data is only read through helpers scoped to that household.
 - Pairing codes and the tablet's nonce are stored only as hashes. A code is bound to the nonce cookie of the tablet that asked for it, so only that tablet learns whether it was approved.
