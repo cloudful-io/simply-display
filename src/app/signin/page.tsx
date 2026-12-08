@@ -1,0 +1,40 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { connection } from 'next/server'
+import { notFound } from 'next/navigation'
+import { signIn } from '@/auth'
+import { appMode } from '@/lib/mode'
+
+export const metadata: Metadata = { title: 'Sign in · Simply Display' }
+
+// Auth.js sends people back here with ?error=… when sign-in doesn't complete.
+const ERRORS: Record<string, string> = {
+  AccessDenied: 'That Google account can’t sign in. Use an account with a verified email address.',
+  Configuration: 'Sign-in isn’t set up correctly on the server. Try again later.',
+}
+
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  // The mode comes from the server's environment at request time, not at build time.
+  await connection()
+  if (appMode() !== 'household') notFound()
+  const { error } = await searchParams
+
+  async function signInWithGoogle() {
+    'use server'
+    await signIn('google', { redirectTo: '/account' })
+  }
+
+  return (
+    <main className="login">
+      <form action={signInWithGoogle}>
+        <h1>Simply Display</h1>
+        <p>Sign in with Google to set up your household’s display. The first sign-in creates your household.</p>
+        {error ? <p className="login-error">{ERRORS[error] ?? 'Sign-in didn’t complete. Please try again.'}</p> : null}
+        <button type="submit">Sign in with Google</button>
+        <p className="login-legal">
+          <Link href="/privacy">Privacy policy</Link> · <Link href="/terms">Terms</Link>
+        </p>
+      </form>
+    </main>
+  )
+}
