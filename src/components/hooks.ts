@@ -62,7 +62,9 @@ export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { cache: 'no-store' })
   const body = await res.json().catch(() => ({}))
   if (res.status === 401) {
-    window.location.replace(new URL('/login', window.location.href)) // full reload through the auth proxy
+    // A full reload through the proxy, which picks the way back in: the token login (single household),
+    // or pairing for a tablet that was removed (household mode).
+    window.location.replace(new URL('/', window.location.href))
     throw new Error('Signed out')
   }
   if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)

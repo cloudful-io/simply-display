@@ -4,6 +4,7 @@
  * Only hashes of codes and nonces are stored.
  */
 import { randomBytes } from 'node:crypto'
+import { hashDeviceToken, newDeviceToken } from '../deviceToken'
 import { PAIRING_TTL_MS } from '../pairing'
 import { generatePairingCode, hashPairingCode } from '../pairingSecrets'
 import { addDevice, type Device } from './households'
@@ -80,7 +81,7 @@ const NO_MATCH = Symbol('no match')
  * approved, together. Null (and no device) when the code is unknown, expired or already used.
  *
  * The device starts with a random token hash that no token matches; the tablet's own token is
- * issued when it picks up the approval (#25).
+ * issued when it picks up the approval (`claimPairing`).
  */
 export async function approvePairing(
   db: Db,
@@ -98,4 +99,33 @@ export async function approvePairing(
     if (error === NO_MATCH) return null
     throw error
   }
+}
+
+/**
+ * The waiting tablet picks up its approval: the code is used up and the device gets the tablet's
+ * own token (only its hash is stored). Works once; null if the code isn't approved for this tablet,
+ * was already picked up, or its device was removed in the meantime.
+ */
+export async function claimPairing(
+  db: Db,
+  code: string,
+  nonceHash: string,
+  now: Date = new Date(),
+): Promise<{ token: string; deviceId: string; householdId: HouseholdId } | null> {
+  return db.transaction(async (tx) => {
+    const claimed = await tx.query<{ approved_device_id: string }>(
+      `DELETE FROM pairing_codes WHERE code_hash = $1 AND device_nonce = $2 AND approved_device_id IS NOT NULL
+       RETURNING approved_device_id`,
+      [hashPairingCode(code), nonceHash],
+    )
+    const deviceId = claimed.rows[0]?.approved_device_id
+    if (!deviceId) return null
+    const token = newDeviceToken()
+    const { rows } = await tx.query<{ household_id: string }>(
+      `UPDATE devices SET token_hash = $2, token_issued_at = $3, previous_token_hash = NULL, previous_token_expires_at = NULL
+        WHERE id = $1 AND revoked_at IS NULL RETURNING household_id`,
+      [deviceId, hashDeviceToken(token), now],
+    )
+    return rows[0] ? { token, deviceId, householdId: rows[0].household_id as HouseholdId } : null
+  })
 }
