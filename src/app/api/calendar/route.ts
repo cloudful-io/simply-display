@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { calendarUrls, familyMembers } from '@/lib/config'
+import { calendarUrls } from '@/lib/config'
+import { currentFamilyMembers } from '@/lib/householdConfig'
 import { buildCalendarView, fetchFeeds, isAllowedCalendarUrl, MAX_DAY_OFFSET } from '@/lib/calendar'
 import { isValidTimeZone } from '@/lib/dates'
 
@@ -19,7 +20,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'GOOGLE_CALENDAR_ICS_URLS is missing or invalid.' }, { status: 500 })
   }
   try {
-    const view = buildCalendarView(await fetchFeeds(urls), new Date(), tz, 3, offset, familyMembers())
+    // Calendars still come from GOOGLE_CALENDAR_ICS_URLS in both modes until #27; members follow the mode.
+    const [feeds, members] = await Promise.all([fetchFeeds(urls), currentFamilyMembers()])
+    const view = buildCalendarView(feeds, new Date(), tz, 3, offset, members)
     // Show whatever loaded; only fail when no calendar did.
     if (!view.calendars.some((c) => c.ok)) {
       return NextResponse.json({ error: 'Could not load calendar.' }, { status: 502 })

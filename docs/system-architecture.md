@@ -39,12 +39,13 @@ flowchart LR
 | `src/auth.ts` | Auth.js v5 configuration: Google provider (`openid email`), encrypted JWT sessions (30 days) holding the household id, which the first sign-in creates | Auth.js |
 | `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session); 404 in single-household mode | Auth.js |
 | `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google"; the owner's household with a sign-out button. Household mode only (404 otherwise) | Server actions |
+| `src/app/settings/` | The household's display settings: members and nicknames, units, fallback location, timing. Validates like the environment variables, but reports problems instead of skipping them; keeps other stored settings. Household mode only (404 otherwise) | Server action `saveSettings` |
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
 | `src/app/privacy/page.tsx`, `src/app/terms/page.tsx` | Static privacy policy and terms (drafts pending legal review), public in every auth mode | None |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days); 503 when the token isn't set up | `POST` form `token` → 303 to `/` or `/login?error=1` |
 | `src/app/api/photos` | Lists album photos, cached 1 h in server memory | `GET` → `{ photos: Photo[] }` |
-| `src/app/api/calendar` | Fetches all ICS feeds, builds three days, and tags events with family members | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads |
-| `src/app/page.tsx` | Reads non-secret settings and renders the display | `ClientConfig` |
+| `src/app/api/calendar` | Fetches all ICS feeds (`GOOGLE_CALENDAR_ICS_URLS` in both modes until #27), builds three days, and tags events with family members (from the household's settings in household mode) | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads |
+| `src/app/page.tsx` | Reads non-secret settings (environment variables, or the household's settings in household mode) and renders the display | `ClientConfig` |
 | `next.config.ts` | Security headers on every response (see Security and privacy); hides `X-Powered-By` | HTTP headers |
 
 ### Client
@@ -83,21 +84,23 @@ flowchart LR
 | `db/households.ts` | Everything else: household, owner, Google grant, devices, calendars and photos. Every helper takes a `HouseholdId` and every query filters by it |
 | `gate.ts`, `gateResponse.ts` | The proxy's decisions for both modes, as pure functions; household-mode configuration checks; reading the household from the Auth.js session cookie; turning a decision into a response (and stripping any `x-simply-household` the browser sent) |
 | `household.ts` | `currentHouseholdId()`: the signed-in owner's household for this request, from the proxy's header |
+| `settings.ts` | Household settings: validation with a message per field, reading stored settings defensively (bad values fall back to defaults), and turning them into `ClientConfig` and members through `parseFamilyMembers` |
+| `householdConfig.ts` | Where settings come from: environment variables in single-household mode, the household's settings in household mode (`currentClientConfig`, `currentFamilyMembers`) |
 
 ## Configuration
 
-All settings are environment variables. On Vercel they're set for Production; a change applies on the next deploy.
+Settings are environment variables. On Vercel they're set for Production; a change applies on the next deploy. In household mode, the display settings marked *Settings page* move to `/settings`, saved per household and applied on the display's next reload; the environment variables are then ignored.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `ACCESS_TOKEN` | In production | Shared secret entered once per device on `/login`; at least 24 characters |
 | `GOOGLE_PHOTOS_ALBUM_URL` | Yes | Google Photos shared-album link |
 | `GOOGLE_CALENDAR_ICS_URLS` | Yes | One or more secret iCal addresses, comma-separated; order sets calendar colours |
-| `FAMILY_MEMBERS` | No | Members for `@Name` tags, e.g. `Mia,Leo,Dad=Will\|Daddy`; one word per name, nicknames after `=` separated by `\|`; at most 12 |
-| `TEMPERATURE_UNIT` | No | `fahrenheit` (default) or `celsius`; also sets wind and precipitation units |
-| `FALLBACK_LATITUDE`, `FALLBACK_LONGITUDE`, `FALLBACK_LOCATION_NAME` | No | Location used when the tablet won't share its own |
-| `IDLE_SECONDS` | No | Seconds without touches before returning to photos (default 60) |
-| `SLIDE_SECONDS` | No | Seconds per photo (default 15) |
+| `FAMILY_MEMBERS` | No (*Settings page*) | Members for `@Name` tags, e.g. `Mia,Leo,Dad=Will\|Daddy`; one word per name, nicknames after `=` separated by `\|`; at most 12 |
+| `TEMPERATURE_UNIT` | No (*Settings page*) | `fahrenheit` (default) or `celsius`; also sets wind and precipitation units |
+| `FALLBACK_LATITUDE`, `FALLBACK_LONGITUDE`, `FALLBACK_LOCATION_NAME` | No (*Settings page*) | Location used when the tablet won't share its own |
+| `IDLE_SECONDS` | No (*Settings page*) | Seconds without touches before returning to photos (default 60) |
+| `SLIDE_SECONDS` | No (*Settings page*) | Seconds per photo (default 15) |
 | `DATABASE_URL` | No | Postgres connection string. Setting it switches on household mode: Google sign-in for owners replaces the shared token. Not set in production until the first household moves over (#31) |
 | `AUTH_SECRET` | In household mode | Encrypts owner session cookies; at least 32 characters (`openssl rand -base64 32`). Without it, or without the Google client settings, household mode answers 503 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Not yet used | Google OAuth web client for household sign-in (#18). Production on Vercel and the owner's `.env.local` only; read once sign-in lands (#20). Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://simply-display.vercel.app/api/auth/callback/google` |

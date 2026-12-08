@@ -30,7 +30,7 @@ const isApi = (pathname: string) => pathname === '/api' || pathname.startsWith('
 /** Today's app: one family behind the shared access token. Owner sign-in doesn't exist here. */
 export function singleHouseholdGate(input: { pathname: string; authMode: AuthMode; tokenValid: boolean }): GateDecision {
   const { pathname } = input
-  if (isSignInPath(pathname) || pathname === '/account') return { action: 'not-found' }
+  if (isSignInPath(pathname) || pathname === '/account' || pathname === '/settings') return { action: 'not-found' }
   if (isPublicPath(pathname)) return { action: 'allow' }
   if (input.authMode === 'open') return { action: 'allow' }
   if (input.authMode === 'misconfigured') {
