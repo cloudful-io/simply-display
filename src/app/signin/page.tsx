@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
 import { signIn } from '@/auth'
+import { signInReturnPath } from '@/lib/gate'
 import { appMode } from '@/lib/mode'
 
 export const metadata: Metadata = { title: 'Sign in · Simply Display' }
@@ -13,15 +14,17 @@ const ERRORS: Record<string, string> = {
   Configuration: 'Sign-in isn’t set up correctly on the server. Try again later.',
 }
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
   // The mode comes from the server's environment at request time, not at build time.
   await connection()
   if (appMode() !== 'household') notFound()
-  const { error } = await searchParams
+  const { error, next } = await searchParams
+  // Only the approval page is a place to come back to; anything else goes to the account page.
+  const redirectTo = signInReturnPath(next)
 
   async function signInWithGoogle() {
     'use server'
-    await signIn('google', { redirectTo: '/account' })
+    await signIn('google', { redirectTo })
   }
 
   return (

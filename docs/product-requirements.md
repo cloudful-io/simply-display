@@ -74,7 +74,10 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] A token under 24 characters, or the old example placeholder, is refused in every environment.
   - [x] Household mode (`DATABASE_URL` set): owners sign in with Google on `/signin`, asking only for `openid` and `email`; the first sign-in creates their household. Pages and APIs need an owner session (pages go to `/signin`, APIs answer 401); the shared-token login is retired there. Sessions last 30 days.
   - [x] Single-household mode: `/signin`, `/account` and the Auth.js routes answer 404, and the token login is unchanged.
-  - [ ] Household mode: tablets get in with a paired device token (#23–#26).
+  - [x] Household mode: an unpaired tablet opening the display shows a pairing code and QR code on `/pair`. The code lasts 10 minutes, is replaced automatically, and works once.
+  - [x] Household mode: the owner approves a tablet at `/pair/approve` (typing the code, or scanning the QR code, signing in first if needed) and names it. A wrong, expired or used code shows "That code didn't match". The waiting tablet learns it was approved within a few seconds.
+  - [x] Household mode: the owner's **Devices** page lists each tablet's name, when it was paired and when it was last seen, with **Rename** and **Remove**. A removed tablet's device is revoked, so it's refused from its next request.
+  - [ ] Household mode: tablets get in with a paired device token (#25), with rate limits on pairing and sign-in (#26).
 
 ### PR-6: Hosting and deployment
 - **Priority:** Must

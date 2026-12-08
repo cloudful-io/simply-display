@@ -3,9 +3,11 @@
  * them, so these helpers take a code and the tablet's nonce rather than a household id.
  * Only hashes of codes and nonces are stored.
  */
+import { randomBytes } from 'node:crypto'
 import { PAIRING_TTL_MS } from '../pairing'
 import { generatePairingCode, hashPairingCode } from '../pairingSecrets'
-import type { Db } from './sql'
+import { addDevice, type Device } from './households'
+import type { Db, HouseholdId } from './sql'
 
 export type PairingStatus = 'waiting' | 'approved' | 'expired'
 
@@ -69,4 +71,31 @@ export async function approvePairingCode(db: Db, code: string, deviceId: string,
     [hashPairingCode(code), deviceId, now],
   )
   return rows.length > 0
+}
+
+const NO_MATCH = Symbol('no match')
+
+/**
+ * The owner approves a tablet's code: the device is created in their household and the code marked
+ * approved, together. Null (and no device) when the code is unknown, expired or already used.
+ *
+ * The device starts with a random token hash that no token matches; the tablet's own token is
+ * issued when it picks up the approval (#25).
+ */
+export async function approvePairing(
+  db: Db,
+  householdId: HouseholdId,
+  input: { code: string; name: string },
+  now: Date = new Date(),
+): Promise<Device | null> {
+  try {
+    return await db.transaction(async (tx) => {
+      const device = await addDevice(tx, householdId, { name: input.name, tokenHash: randomBytes(32) })
+      if (!(await approvePairingCode(tx, input.code, device.id, now))) throw NO_MATCH
+      return device
+    })
+  } catch (error) {
+    if (error === NO_MATCH) return null
+    throw error
+  }
 }

@@ -27,8 +27,11 @@ export function respond(request: NextRequest, decision: GateDecision): NextRespo
       if (decision.householdId) headers.set(HOUSEHOLD_HEADER, decision.householdId)
       return NextResponse.next({ request: { headers } })
     }
-    case 'redirect':
-      return NextResponse.redirect(new URL(decision.to, request.url))
+    case 'redirect': {
+      const url = new URL(decision.to, request.url)
+      if (decision.returnHere) url.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search)
+      return NextResponse.redirect(url)
+    }
     case 'unauthorized':
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     case 'not-found':

@@ -35,12 +35,14 @@ flowchart LR
 
 | Component | Responsibility | Interfaces |
 | --- | --- | --- |
-| `src/proxy.ts` | Gate for every route except Next.js build assets. Single-household mode: the shared token, with an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`. Household mode: an owner session, with `/signin`, `/api/auth/*`, `/pair`, `/api/pair/start`, `/api/pair/status`, `/privacy`, `/terms` and icons public; the display (`/`) redirects to `/pair` and other pages to `/signin`, and the owner's household id is passed on in the `x-simply-household` request header. APIs answer 401 in both. Decisions are in `src/lib/gate.ts` | Cookie `sd_auth`, or the Auth.js session cookie |
+| `src/proxy.ts` | Gate for every route except Next.js build assets. Single-household mode: the shared token, with an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`. Household mode: an owner session, with `/signin`, `/api/auth/*`, `/pair`, `/api/pair/start`, `/api/pair/status`, `/privacy`, `/terms` and icons public; the display (`/`) redirects to `/pair` and other pages to `/signin` (`/pair/approve` adds `?next=` so sign-in comes back to it with the code), and the owner's household id is passed on in the `x-simply-household` request header. APIs answer 401 in both. Decisions are in `src/lib/gate.ts` | Cookie `sd_auth`, or the Auth.js session cookie |
 | `src/auth.ts` | Auth.js v5 configuration: Google provider (`openid email`), encrypted JWT sessions (30 days) holding the household id, which the first sign-in creates | Auth.js |
 | `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session); 404 in single-household mode | Auth.js |
-| `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google"; the owner's household with a sign-out button. Household mode only (404 otherwise) | Server actions |
+| `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google" (afterwards it returns to `?next=` only if that's the approval page, otherwise `/account`); the owner's household with links to settings, devices and pairing, and a sign-out button. Household mode only (404 otherwise) | Server actions |
 | `src/app/settings/` | The household's display settings: members and nicknames, units, fallback location, timing. Validates like the environment variables, but reports problems instead of skipping them; keeps other stored settings. Household mode only (404 otherwise) | Server action `saveSettings` |
 | `src/app/pair/` | The unpaired tablet's screen: a pairing code, a QR code for the approval page, and a fresh code when it expires. Checks every 3 seconds whether the code was approved, then opens the display. Household mode only (404 otherwise) | `/api/pair/start`, `/api/pair/status` |
+| `src/app/pair/approve/` | The owner approves a tablet's code (typed, or filled in from the QR code's `?code=`) and names it. A wrong, expired or used code says "That code didn't match". Signed-out owners sign in first and come back with the code. Household mode only (404 otherwise) | Server action `approveTablet` |
+| `src/app/devices/` | The household's tablets that haven't been removed: name, paired date and last seen (in the owner's time zone), with **Rename** and **Remove** (which revokes the device). Household mode only (404 otherwise) | Server actions `renameTablet`, `removeTablet` |
 | `src/app/api/pair/start` | A new 10-minute code for this tablet, replacing any unapproved one it had. Sets the tablet's nonce cookie `sd_pair` (random, `HttpOnly`, `SameSite=Strict`, path `/api/pair`), keeping an existing one | `POST` → `{ code: "K7P-4QD", expiresAt }` |
 | `src/app/api/pair/status` | Whether the tablet's code was approved. Only the tablet holding the code's nonce gets a real answer | `POST { code }` → `{ status: "waiting" \| "approved" \| "expired" }` |
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
@@ -84,7 +86,8 @@ flowchart LR
 | `db/client.ts` | `getDb()`: a shared `pg` pool, household mode only. The driver is loaded on first use, so single-household mode never loads or connects to a database |
 | `db/migrate.ts`, `db/migrations/` | Versioned SQL migrations, applied in order, each in a transaction under an advisory lock and recorded in `schema_migrations` with a checksum. Re-running applies nothing; editing an applied file is an error |
 | `db/entry.ts` | The only lookups that run before a household is known: an owner by Google account, a device by token hash, and sign-up (household and owner together). Each returns a `HouseholdId` |
-| `db/pairing.ts` | Pairing codes, which exist before any household approves them: create a code for a tablet's nonce, check its status, and approve it once for a device (used by #24). Only hashes of codes and nonces are stored |
+| `db/pairing.ts` | Pairing codes, which exist before any household approves them: create a code for a tablet's nonce, check its status, and approve it once. `approvePairing` creates the device in the owner's household and marks the code approved in one transaction, or creates nothing. Only hashes of codes and nonces are stored |
+| `devices.ts` | Tablet name rules (trimmed, 1–40 characters, printable) and the "That code didn't match" message |
 | `pairing.ts`, `pairingSecrets.ts` | Pairing-code rules shared with the tablet's screen (alphabet, length, 10-minute lifetime, reading typed codes, the approval URL); on the server only, making codes and nonces and hashing them |
 | `db/households.ts` | Everything else: household, owner, Google grant, devices, calendars and photos. Every helper takes a `HouseholdId` and every query filters by it |
 | `gate.ts`, `gateResponse.ts` | The proxy's decisions for both modes, as pure functions; household-mode configuration checks; reading the household from the Auth.js session cookie; turning a decision into a response (and stripping any `x-simply-household` the browser sent) |
@@ -217,7 +220,9 @@ sequenceDiagram
 
 - A code that doesn't exist, has expired or belongs to another tablet all answer `expired`, so status checks reveal nothing about other codes. Guessing codes through `/status` is pointless without the code's nonce.
 - A code works once: approving it (#24) only succeeds while it's unexpired and unapproved. A code is reused only after its earlier holder's expired unapproved; codes expired over a day ago are deleted when new ones are made.
-- The approval page the QR code points to (`/pair/approve`) arrives with #24, the device token with #25, and rate limits on these endpoints with #26.
+- The owner approves on `/pair/approve`: `approvePairing` creates the device and marks the code approved together, so a code that's wrong, expired or already used creates nothing. Until the tablet picks up its own token (#25), the new device holds a random token hash that no token matches.
+- Removing a tablet on the Devices page sets `revoked_at`; looking a device up by its token skips revoked devices, so it's refused from its next request.
+- Rate limits on pairing and approval arrive with #26.
 
 ## Technology choices
 
