@@ -1,8 +1,8 @@
 import Display from '@/components/Display'
-import { readClientConfig } from '@/lib/config'
+import { currentClientConfig } from '@/lib/householdConfig'
 
 export const dynamic = 'force-dynamic'
 
-export default function Home() {
-  return <Display config={readClientConfig()} />
+export default async function Home() {
+  return <Display config={await currentClientConfig()} />
 }

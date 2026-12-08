@@ -11,8 +11,8 @@ export interface MemberBadge {
   label: string
 }
 
-const MAX_MEMBERS = 12
-const WORD = /^[\p{L}\p{N}_-]+$/u
+export const MAX_MEMBERS = 12
+export const WORD = /^[\p{L}\p{N}_-]+$/u
 
 /**
  * "Mia, Leo, Dad=Will|Daddy" → Mia, Leo, and Dad (who also answers to @Will and @Daddy).
