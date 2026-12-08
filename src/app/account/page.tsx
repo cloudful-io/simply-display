@@ -10,7 +10,7 @@ import { appMode } from '@/lib/mode'
 
 export const metadata: Metadata = { title: 'Your household · Simply Display' }
 
-/** The signed-in owner's household, with links to its display and settings. Devices (#25) will live here. */
+/** The signed-in owner's household, with links to its display, settings and devices. */
 export default async function AccountPage() {
   // The mode comes from the server's environment at request time, not at build time.
   await connection()
@@ -34,7 +34,8 @@ export default async function AccountPage() {
           <>
             <p>Signed in as {owner.email}.</p>
             <p>
-              <Link href="/">Open the display</Link> · <Link href="/settings">Settings</Link>
+              <Link href="/">Open the display</Link> · <Link href="/settings">Settings</Link> · <Link href="/devices">Devices</Link> ·{' '}
+              <Link href="/pair/approve">Pair a tablet</Link>
             </p>
           </>
         ) : (

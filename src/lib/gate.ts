@@ -6,7 +6,8 @@ import { isPublicPath, MIN_TOKEN_LENGTH, type AuthMode } from './auth'
 
 export type GateDecision =
   | { action: 'allow'; householdId?: string }
-  | { action: 'redirect'; to: '/login' | '/signin' | '/account' | '/pair' }
+  /** `returnHere`: after signing in, come back to this page (with its query). */
+  | { action: 'redirect'; to: '/login' | '/signin' | '/account' | '/pair'; returnHere?: true }
   | { action: 'unauthorized' }
   | { action: 'not-found' }
   | { action: 'unavailable'; message: string }
@@ -21,6 +22,9 @@ export const HOUSEHOLD_HEADER = 'x-simply-household'
 export function isSignInPath(pathname: string): boolean {
   return pathname === '/signin' || pathname === '/api/auth' || pathname.startsWith('/api/auth/')
 }
+
+/** Owner pages, which exist only in household mode. */
+const OWNER_PAGES = new Set(['/account', '/settings', '/devices'])
 
 /** Tablet pairing (household mode only): the pairing screen, its API, and later the approval page. */
 export function isPairingPath(pathname: string): boolean {
@@ -38,7 +42,7 @@ const isApi = (pathname: string) => pathname === '/api' || pathname.startsWith('
 /** Today's app: one family behind the shared access token. Owner sign-in doesn't exist here. */
 export function singleHouseholdGate(input: { pathname: string; authMode: AuthMode; tokenValid: boolean }): GateDecision {
   const { pathname } = input
-  if (isSignInPath(pathname) || isPairingPath(pathname) || pathname === '/account' || pathname === '/settings') {
+  if (isSignInPath(pathname) || isPairingPath(pathname) || OWNER_PAGES.has(pathname)) {
     return { action: 'not-found' }
   }
   if (isPublicPath(pathname)) return { action: 'allow' }
@@ -86,6 +90,15 @@ export function householdGate(input: {
   if (pathname === '/api/login') return { action: 'not-found' }
   if (householdId) return { action: 'allow', householdId }
   if (isApi(pathname)) return { action: 'unauthorized' }
-  // The display is what a tablet opens; the other pages are for people.
-  return { action: 'redirect', to: pathname === '/' ? '/pair' : '/signin' }
+  // The display is what a tablet opens; the other pages are for people. The approval page is often
+  // reached by scanning a tablet's QR code, so sign-in comes back to it with the code.
+  if (pathname === '/') return { action: 'redirect', to: '/pair' }
+  return pathname === APPROVAL_PATH ? { action: 'redirect', to: '/signin', returnHere: true } : { action: 'redirect', to: '/signin' }
+}
+
+const APPROVAL_PATH = '/pair/approve'
+
+/** Where sign-in goes afterwards: back to the approval page (with at most a code), otherwise the account page. */
+export function signInReturnPath(next: string | undefined): string {
+  return next && /^\/pair\/approve(\?code=[A-Za-z0-9-]{1,12})?$/.test(next) ? next : '/account'
 }

@@ -64,7 +64,7 @@ describe('household gate', () => {
       expect(gate(pathname, null, 'missing').action, pathname).toBe('unavailable')
     }
     expect(gate('/pairx')).toEqual({ action: 'redirect', to: '/signin' })
-    expect(gate('/pair/approve')).toEqual({ action: 'redirect', to: '/signin' })
+    expect(gate('/pair/approve')).toEqual({ action: 'redirect', to: '/signin', returnHere: true })
     expect(gate('/api/pair/approve')).toEqual({ action: 'unauthorized' })
     expect(gate('/api/pairx')).toEqual({ action: 'unauthorized' })
   })
