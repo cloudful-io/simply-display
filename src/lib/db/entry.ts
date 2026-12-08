@@ -4,7 +4,7 @@
  * household's id. Everything else in `households.ts` takes the id these return.
  *
  * Pairing codes are the other exception (they exist before any household approves them); their
- * helpers arrive with device pairing (#23).
+ * helpers are in `pairing.ts`.
  */
 import type { Db, HouseholdId } from './sql'
 

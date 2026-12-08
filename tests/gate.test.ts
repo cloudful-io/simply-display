@@ -44,8 +44,8 @@ describe('household gate', () => {
     expect(gate('/api/calendar', HOUSEHOLD)).toEqual({ action: 'allow', householdId: HOUSEHOLD })
   })
 
-  it('sends everyone else to sign in', () => {
-    expect(gate('/')).toEqual({ action: 'redirect', to: '/signin' })
+  it('sends an unpaired tablet to pairing, and everyone else to sign in', () => {
+    expect(gate('/')).toEqual({ action: 'redirect', to: '/pair' })
     expect(gate('/account')).toEqual({ action: 'redirect', to: '/signin' })
     expect(gate('/api/calendar')).toEqual({ action: 'unauthorized' })
     expect(gate('/api/authx')).toEqual({ action: 'unauthorized' })
@@ -56,6 +56,17 @@ describe('household gate', () => {
     for (const pathname of SIGN_IN_PATHS) expect(gate(pathname), pathname).toEqual({ action: 'allow' })
     expect(gate('/signin', HOUSEHOLD)).toEqual({ action: 'redirect', to: '/account' })
     expect(gate('/api/auth/signout', HOUSEHOLD)).toEqual({ action: 'allow' })
+  })
+
+  it('opens only what an unpaired tablet needs to pair', () => {
+    for (const pathname of ['/pair', '/api/pair/start', '/api/pair/status']) {
+      expect(gate(pathname), pathname).toEqual({ action: 'allow' })
+      expect(gate(pathname, null, 'missing').action, pathname).toBe('unavailable')
+    }
+    expect(gate('/pairx')).toEqual({ action: 'redirect', to: '/signin' })
+    expect(gate('/pair/approve')).toEqual({ action: 'redirect', to: '/signin' })
+    expect(gate('/api/pair/approve')).toEqual({ action: 'unauthorized' })
+    expect(gate('/api/pairx')).toEqual({ action: 'unauthorized' })
   })
 
   it('retires the shared-token login', () => {
@@ -133,6 +144,9 @@ describe('proxy', () => {
     vi.stubEnv('ACCESS_TOKEN', TOKEN)
     expect((await proxy(new NextRequest('http://display.test/signin'))).status).toBe(404)
     expect((await proxy(new NextRequest('http://display.test/api/auth/session'))).status).toBe(404)
+    for (const path of ['/pair', '/pair/approve', '/api/pair/start', '/api/pair/status']) {
+      expect((await proxy(new NextRequest(`http://display.test${path}`))).status, path).toBe(404)
+    }
     expect((await proxy(new NextRequest('http://display.test/'))).headers.get('location')).toBe('http://display.test/login')
     const signedIn = new NextRequest('http://display.test/', { headers: { cookie: `sd_auth=${await tokenDigest(TOKEN)}` } })
     expect((await proxy(signedIn)).headers.get('x-middleware-next')).toBe('1')
@@ -148,7 +162,9 @@ describe('proxy', () => {
       headers: { cookie: `authjs.session-token=${value}`, [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD },
     })
     expect(forwarded(await proxy(request))[HOUSEHOLD_HEADER]).toBe(HOUSEHOLD)
-    expect((await proxy(new NextRequest('http://display.test/'))).headers.get('location')).toBe('http://display.test/signin')
+    expect((await proxy(new NextRequest('http://display.test/'))).headers.get('location')).toBe('http://display.test/pair')
+    expect((await proxy(new NextRequest('http://display.test/account'))).headers.get('location')).toBe('http://display.test/signin')
+    expect((await proxy(new NextRequest('http://display.test/pair'))).headers.get('x-middleware-next')).toBe('1')
     expect((await proxy(new NextRequest('http://display.test/api/photos'))).status).toBe(401)
     vi.stubEnv('AUTH_SECRET', '')
     expect((await proxy(new NextRequest('http://display.test/'))).status).toBe(503)

@@ -6,7 +6,7 @@ import { isPublicPath, MIN_TOKEN_LENGTH, type AuthMode } from './auth'
 
 export type GateDecision =
   | { action: 'allow'; householdId?: string }
-  | { action: 'redirect'; to: '/login' | '/signin' | '/account' }
+  | { action: 'redirect'; to: '/login' | '/signin' | '/account' | '/pair' }
   | { action: 'unauthorized' }
   | { action: 'not-found' }
   | { action: 'unavailable'; message: string }
@@ -22,6 +22,14 @@ export function isSignInPath(pathname: string): boolean {
   return pathname === '/signin' || pathname === '/api/auth' || pathname.startsWith('/api/auth/')
 }
 
+/** Tablet pairing (household mode only): the pairing screen, its API, and later the approval page. */
+export function isPairingPath(pathname: string): boolean {
+  return ['/pair', '/api/pair'].some((p) => pathname === p || pathname.startsWith(`${p}/`))
+}
+
+/** What an unpaired tablet needs before anyone has approved it. */
+const PAIRING_PUBLIC_PATHS = new Set(['/pair', '/api/pair/start', '/api/pair/status'])
+
 /** Public in household mode: the legal pages and icons. Matched exactly, like `isPublicPath`. */
 const HOUSEHOLD_PUBLIC_PATHS = new Set(['/privacy', '/terms', '/favicon.ico', '/manifest.webmanifest', '/icon.svg'])
 
@@ -30,7 +38,9 @@ const isApi = (pathname: string) => pathname === '/api' || pathname.startsWith('
 /** Today's app: one family behind the shared access token. Owner sign-in doesn't exist here. */
 export function singleHouseholdGate(input: { pathname: string; authMode: AuthMode; tokenValid: boolean }): GateDecision {
   const { pathname } = input
-  if (isSignInPath(pathname) || pathname === '/account' || pathname === '/settings') return { action: 'not-found' }
+  if (isSignInPath(pathname) || isPairingPath(pathname) || pathname === '/account' || pathname === '/settings') {
+    return { action: 'not-found' }
+  }
   if (isPublicPath(pathname)) return { action: 'allow' }
   if (input.authMode === 'open') return { action: 'allow' }
   if (input.authMode === 'misconfigured') {
@@ -56,8 +66,9 @@ export function householdConfigProblem(env: NodeJS.ProcessEnv = process.env): st
 }
 
 /**
- * Household mode: people sign in with Google; requests carry their household id. (Tablets will
- * pair with a device token in #23; until then only owners get in.)
+ * Household mode: people sign in with Google; requests carry their household id. An unpaired tablet
+ * opening the display is sent to the pairing screen. (Paired tablets get device tokens in #25; until
+ * then only owners get in.)
  */
 export function householdGate(input: {
   pathname: string
@@ -69,9 +80,12 @@ export function householdGate(input: {
   if (input.configProblem) return { action: 'unavailable', message: input.configProblem }
   if (pathname === '/signin') return householdId ? { action: 'redirect', to: '/account' } : { action: 'allow' }
   if (isSignInPath(pathname)) return { action: 'allow' }
+  if (PAIRING_PUBLIC_PATHS.has(pathname)) return { action: 'allow' }
   // The shared-token login belongs to single-household mode.
   if (pathname === '/login') return { action: 'redirect', to: '/signin' }
   if (pathname === '/api/login') return { action: 'not-found' }
   if (householdId) return { action: 'allow', householdId }
-  return isApi(pathname) ? { action: 'unauthorized' } : { action: 'redirect', to: '/signin' }
+  if (isApi(pathname)) return { action: 'unauthorized' }
+  // The display is what a tablet opens; the other pages are for people.
+  return { action: 'redirect', to: pathname === '/' ? '/pair' : '/signin' }
 }
