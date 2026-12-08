@@ -7,7 +7,7 @@ import { isPublicPath, MIN_TOKEN_LENGTH, type AuthMode } from './auth'
 export type GateDecision =
   | { action: 'allow'; householdId?: string }
   /** `returnHere`: after signing in, come back to this page (with its query). */
-  | { action: 'redirect'; to: '/login' | '/signin' | '/account' | '/pair'; returnHere?: true }
+  | { action: 'redirect'; to: '/' | '/login' | '/signin' | '/account' | '/pair'; returnHere?: true }
   | { action: 'unauthorized' }
   | { action: 'not-found' }
   | { action: 'unavailable'; message: string }
@@ -70,25 +70,32 @@ export function householdConfigProblem(env: NodeJS.ProcessEnv = process.env): st
 }
 
 /**
- * Household mode: people sign in with Google; requests carry their household id. An unpaired tablet
- * opening the display is sent to the pairing screen. (Paired tablets get device tokens in #25; until
- * then only owners get in.)
+ * Household mode: owners sign in with Google, and paired tablets send a device token; either way
+ * requests carry their household id. A tablet's token opens the display and its APIs, never the
+ * owner's pages. An unpaired (or removed) tablet opening the display is sent to the pairing screen.
  */
 export function householdGate(input: {
   pathname: string
   configProblem: string | null
+  /** From an owner's session. */
   householdId: string | null
+  /** From a paired tablet's device token (not revoked). */
+  deviceHouseholdId?: string | null
 }): GateDecision {
   const { pathname, householdId } = input
+  const deviceHouseholdId = input.deviceHouseholdId ?? null
   if (HOUSEHOLD_PUBLIC_PATHS.has(pathname)) return { action: 'allow' }
   if (input.configProblem) return { action: 'unavailable', message: input.configProblem }
   if (pathname === '/signin') return householdId ? { action: 'redirect', to: '/account' } : { action: 'allow' }
   if (isSignInPath(pathname)) return { action: 'allow' }
+  // A paired tablet has nothing to pair; it goes back to the display.
+  if (pathname === '/pair' && deviceHouseholdId && !householdId) return { action: 'redirect', to: '/' }
   if (PAIRING_PUBLIC_PATHS.has(pathname)) return { action: 'allow' }
   // The shared-token login belongs to single-household mode.
   if (pathname === '/login') return { action: 'redirect', to: '/signin' }
   if (pathname === '/api/login') return { action: 'not-found' }
   if (householdId) return { action: 'allow', householdId }
+  if (deviceHouseholdId && !isOwnerOnly(pathname)) return { action: 'allow', householdId: deviceHouseholdId }
   if (isApi(pathname)) return { action: 'unauthorized' }
   // The display is what a tablet opens; the other pages are for people. The approval page is often
   // reached by scanning a tablet's QR code, so sign-in comes back to it with the code.
@@ -97,6 +104,11 @@ export function householdGate(input: {
 }
 
 const APPROVAL_PATH = '/pair/approve'
+
+/** Pages a tablet's device token never opens: they're for the owner. */
+function isOwnerOnly(pathname: string): boolean {
+  return OWNER_PAGES.has(pathname) || pathname === APPROVAL_PATH || isPairingPath(pathname)
+}
 
 /** Where sign-in goes afterwards: back to the approval page (with at most a code), otherwise the account page. */
 export function signInReturnPath(next: string | undefined): string {

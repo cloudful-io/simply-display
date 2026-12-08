@@ -131,7 +131,7 @@ The owner's **Devices** page lists each tablet with its name, when it was paired
 ### Device tokens
 
 - A token is 32 random bytes, sent as a `Secure`, `HttpOnly`, `SameSite=Lax` cookie. The server stores only its SHA-256 hash.
-- Rotation: a request with a token older than 30 days gets a new token. The old one stays valid for 24 hours, so a tablet that misses the response isn't locked out.
+- Rotation: a request with a token older than 30 days gets a new token. The old one stays valid for 24 hours, so a tablet that misses the response isn't locked out. If the old token is still in use more than 10 minutes after the rotation, the tablet is sent a fresh token (requests made alongside the rotating one are just let through).
 - `last_seen_at` is updated at most once an hour per device.
 
 ### Google integration

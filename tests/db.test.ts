@@ -53,7 +53,7 @@ describe('migrations', { timeout: 60_000 }, () => {
   it('run on a fresh database, then do nothing the second time', async () => {
     const { db, close } = await freshDb()
     try {
-      expect(await migrate(db)).toEqual(['0001_households'])
+      expect(await migrate(db)).toEqual(['0001_households', '0002_device_token_rotation'])
       expect(await migrate(db)).toEqual([])
       const { rows } = await db.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY table_name",

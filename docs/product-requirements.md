@@ -77,7 +77,8 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] Household mode: an unpaired tablet opening the display shows a pairing code and QR code on `/pair`. The code lasts 10 minutes, is replaced automatically, and works once.
   - [x] Household mode: the owner approves a tablet at `/pair/approve` (typing the code, or scanning the QR code, signing in first if needed) and names it. A wrong, expired or used code shows "That code didn't match". The waiting tablet learns it was approved within a few seconds.
   - [x] Household mode: the owner's **Devices** page lists each tablet's name, when it was paired and when it was last seen, with **Rename** and **Remove**. A removed tablet's device is revoked, so it's refused from its next request.
-  - [ ] Household mode: tablets get in with a paired device token (#25), with rate limits on pairing and sign-in (#26).
+  - [x] Household mode: a paired tablet gets in with its own device token, with no `ACCESS_TOKEN`. The token opens the display and its APIs for that tablet's household only, never the owner's pages. It's replaced after 30 days (the old one works for 24 more hours), and a removed tablet returns to the pairing screen.
+  - [ ] Household mode: rate limits on pairing and sign-in (#26).
 
 ### PR-6: Hosting and deployment
 - **Priority:** Must
