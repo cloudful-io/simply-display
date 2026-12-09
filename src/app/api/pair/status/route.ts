@@ -5,6 +5,7 @@ import { deviceCookie } from '@/lib/deviceToken'
 import { appMode } from '@/lib/mode'
 import { normalizePairingCode, PAIR_COOKIE } from '@/lib/pairing'
 import { hashPairingNonce, isPairingNonce } from '@/lib/pairingSecrets'
+import { checkLimits, clientIp, LIMITS, postgresStore, tooManyRequests } from '@/lib/rateLimit'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,11 +20,16 @@ export async function POST(request: NextRequest) {
   const body: unknown = await request.json().catch(() => null)
   const raw = body && typeof body === 'object' && 'code' in body && typeof body.code === 'string' ? body.code : ''
   const code = normalizePairingCode(raw)
+  const db = await getDb()
+  const limited = await checkLimits(postgresStore(db), [
+    { limit: LIMITS.pairStatusPerIp, subject: clientIp(request.headers) },
+    ...(code ? [{ limit: LIMITS.pairStatusPerCode, subject: code }] : []),
+  ])
+  if (!limited.ok) return tooManyRequests(limited.retryAfterSeconds)
 
   let status: PairingStatus = 'expired'
   let token: string | undefined
   if (code && isPairingNonce(nonce)) {
-    const db = await getDb()
     status = await pairingStatus(db, code, hashPairingNonce(nonce))
     if (status === 'approved') {
       const claimed = await claimPairing(db, code, hashPairingNonce(nonce))

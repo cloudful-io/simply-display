@@ -1,10 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { connection } from 'next/server'
-import { notFound } from 'next/navigation'
+import { headers } from 'next/headers'
+import { notFound, redirect } from 'next/navigation'
 import { signIn } from '@/auth'
+import { getDb } from '@/lib/db/client'
 import { signInReturnPath } from '@/lib/gate'
 import { appMode } from '@/lib/mode'
+import { checkLimits, clientIp, LIMITS, postgresStore } from '@/lib/rateLimit'
 
 export const metadata: Metadata = { title: 'Sign in · Simply Display' }
 
@@ -12,6 +15,7 @@ export const metadata: Metadata = { title: 'Sign in · Simply Display' }
 const ERRORS: Record<string, string> = {
   AccessDenied: 'That Google account can’t sign in. Use an account with a verified email address.',
   Configuration: 'Sign-in isn’t set up correctly on the server. Try again later.',
+  RateLimited: 'Too many sign-in attempts from this network. Wait a few minutes, then try again.',
 }
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
@@ -24,6 +28,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   async function signInWithGoogle() {
     'use server'
+    const limited = await checkLimits(postgresStore(await getDb()), [{ limit: LIMITS.signInPerIp, subject: clientIp(await headers()) }])
+    if (!limited.ok) redirect('/signin?error=RateLimited')
     await signIn('google', { redirectTo })
   }
 
