@@ -2,7 +2,7 @@ import { encode } from 'next-auth/jwt'
 import { NextRequest } from 'next/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tokenDigest } from '@/lib/auth'
-import { householdConfigProblem, householdGate, HOUSEHOLD_HEADER, singleHouseholdGate } from '@/lib/gate'
+import { householdConfigProblem, householdGate, HOUSEHOLD_HEADER, singleHouseholdGate, VIEWER_HEADER } from '@/lib/gate'
 import { ownerHouseholdId, respond } from '@/lib/gateResponse'
 import { proxy } from '@/proxy'
 
@@ -39,9 +39,9 @@ describe('household gate', () => {
     householdGate({ pathname, householdId, configProblem })
 
   it('lets a signed-in owner in, carrying their household', () => {
-    expect(gate('/', HOUSEHOLD)).toEqual({ action: 'allow', householdId: HOUSEHOLD })
-    expect(gate('/account', HOUSEHOLD)).toEqual({ action: 'allow', householdId: HOUSEHOLD })
-    expect(gate('/api/calendar', HOUSEHOLD)).toEqual({ action: 'allow', householdId: HOUSEHOLD })
+    expect(gate('/', HOUSEHOLD)).toEqual({ action: 'allow', householdId: HOUSEHOLD, viewer: 'owner' })
+    expect(gate('/account', HOUSEHOLD)).toEqual({ action: 'allow', householdId: HOUSEHOLD, viewer: 'owner' })
+    expect(gate('/api/calendar', HOUSEHOLD)).toEqual({ action: 'allow', householdId: HOUSEHOLD, viewer: 'owner' })
   })
 
   it('sends an unpaired tablet to pairing, and everyone else to sign in', () => {
@@ -135,8 +135,11 @@ describe('proxy', () => {
     vi.stubEnv('DATABASE_URL', '')
     vi.stubEnv('NODE_ENV', 'development')
     vi.stubEnv('ACCESS_TOKEN', '')
-    const response = await proxy(new NextRequest('http://display.test/', { headers: { [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD } }))
+    const response = await proxy(
+      new NextRequest('http://display.test/', { headers: { [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD, [VIEWER_HEADER]: 'owner' } }),
+    )
     expect(forwarded(response)[HOUSEHOLD_HEADER]).toBeUndefined()
+    expect(forwarded(response)[VIEWER_HEADER]).toBeUndefined()
   })
 
   it('in single-household mode, hides sign-in and keeps the token login', async () => {
@@ -159,9 +162,10 @@ describe('proxy', () => {
     vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secret')
     const value = await encode({ token: { householdId: HOUSEHOLD }, secret: SECRET, salt: 'authjs.session-token' })
     const request = new NextRequest('http://display.test/', {
-      headers: { cookie: `authjs.session-token=${value}`, [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD },
+      headers: { cookie: `authjs.session-token=${value}`, [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD, [VIEWER_HEADER]: 'device' },
     })
     expect(forwarded(await proxy(request))[HOUSEHOLD_HEADER]).toBe(HOUSEHOLD)
+    expect(forwarded(await proxy(request))[VIEWER_HEADER]).toBe('owner')
     expect((await proxy(new NextRequest('http://display.test/'))).headers.get('location')).toBe('http://display.test/pair')
     expect((await proxy(new NextRequest('http://display.test/account'))).headers.get('location')).toBe('http://display.test/signin')
     expect((await proxy(new NextRequest('http://display.test/pair'))).headers.get('x-middleware-next')).toBe('1')

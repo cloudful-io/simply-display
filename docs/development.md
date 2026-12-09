@@ -35,6 +35,7 @@ The app runs without a database. Household mode, which is still being built, use
   It applies pending files from `src/lib/db/migrations/` and is safe to run again. `db:migrate` also reads `DATABASE_URL` from `.env.local`.
 - Leave `DATABASE_URL` out of `.env.local` unless you're working on household mode.
 - To try household mode, set `DATABASE_URL`, `AUTH_SECRET` (`openssl rand -base64 32`), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, run the migrations, then `npm run dev` and open http://localhost:3000/signin. Google only accepts the redirect URLs registered on the OAuth client, so use port 3000 and the `localhost` name, and sign in with an account on the consent screen's test-user list.
+- To try calendars in household mode, also set `ENCRYPTION_KEY` (`openssl rand -base64 32`), make sure the Google Cloud project has the Google Calendar API enabled, then use **Connect Google Calendar** on http://localhost:3000/settings.
 - Schema changes go in a new numbered file (`0002_….sql`). Never edit a migration that has been applied: the runner refuses a changed file.
 - Household data goes through `src/lib/db/households.ts`, whose helpers all take a household id. Only `src/lib/db/entry.ts` looks things up before a household is known.
 

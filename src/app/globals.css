@@ -308,3 +308,17 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .event-members { display: flex; align-items: center; margin: -4px 0 12px; color: var(--muted); }
 .agenda-days { display: flex; flex-direction: column; gap: 16px; transition: opacity 0.2s ease; }
 .agenda-days.is-loading { opacity: 0.45; }
+
+/* ---------- Calendar picker (settings) ---------- */
+
+.settings-section { border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px 18px; margin: 0 0 18px; display: flex; flex-direction: column; gap: 12px; }
+.settings-section h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.settings-section form { display: flex; flex-direction: column; gap: 12px; }
+.settings .settings-section form > button { align-self: flex-start; }
+.settings-calendars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.settings-calendars li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 4px 6px 4px 12px; min-height: 52px; }
+.settings-calendars li.is-on { background: var(--card); }
+.settings .settings-calendars label { flex-direction: row; align-items: center; gap: 12px; color: var(--text); font-size: 1rem; cursor: pointer; }
+.settings .settings-calendars input { width: 22px; height: 22px; padding: 0; flex: none; }
+.settings-order { display: flex; gap: 4px; }
+.settings .settings-order button { min-width: 0; width: 44px; height: 44px; padding: 0; background: transparent; color: var(--text); }

@@ -158,7 +158,7 @@ describe('config source', () => {
     expect(singleHouseholdGate({ pathname: '/settings', authMode: 'locked', tokenValid: true })).toEqual({ action: 'not-found' })
     expect(householdGate({ pathname: '/settings', configProblem: null, householdId: null })).toEqual({ action: 'redirect', to: '/signin' })
     const id = '0b6f6f2e-4a77-4c1e-9f6a-2d1f3b5c7e90'
-    expect(householdGate({ pathname: '/settings', configProblem: null, householdId: id })).toEqual({ action: 'allow', householdId: id })
+    expect(householdGate({ pathname: '/settings', configProblem: null, householdId: id })).toEqual({ action: 'allow', householdId: id, viewer: 'owner' })
   })
 })
 

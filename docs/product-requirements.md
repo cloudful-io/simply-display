@@ -65,6 +65,8 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] If one calendar can't be loaded, the others still show and the legend marks it "didn't load". Only when every calendar fails does the card show an error.
   - [x] Arrows (or a left/right swipe) step through later days three at a time, up to 90 days ahead; a Today button jumps back. "Today" and "Tomorrow" labels follow the real dates.
   - [x] Tapping an event shows its details: calendar, full date and time, whether it repeats, location, video-call link (as text), organizer, guests with their replies, reminders carried in the feed (e.g. "15 minutes before", "9:00 AM the day before"), and notes (Google's formatting flattened to plain text).
+  - [x] Household mode: the owner connects Google Calendar on the settings page (read-only access, asked for then and not at sign-in), ticks up to 6 calendars and puts them in order. The legend shows them in that order. Events come from the Google Calendar API, with the same badges, reminders, paging and "didn't load" handling, and notifications set in Google itself show as reminders. With none chosen, the card says "No calendars selected".
+  - [x] Household mode: if Google access is revoked or expires, tablets keep their last good calendar with "Calendar may be out of date"; the owner sees **Reconnect Google** on the display and on the settings page.
 
 ### PR-5: Access control
 - **Priority:** Must
@@ -112,7 +114,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 
 ## Known limitations
 
-- Google's secret iCal feed leaves out the notifications set in Google Calendar itself. Only reminders stored with the event (typically ones added in another app, such as Apple Calendar) can be shown.
+- Single-household mode: Google's secret iCal feed leaves out the notifications set in Google Calendar itself. Only reminders stored with the event (typically ones added in another app, such as Apple Calendar) can be shown. Household mode reads the Google Calendar API and shows them, except the default notifications of all-day events, which the API doesn't provide.
 - Google can take several hours to reflect calendar edits in the secret iCal feed.
 - Redeploying an older deployment in Vercel rebuilds that deployment's code, not the latest `main`.
 - A cancelled occurrence of a repeating event still appears in the calendar if Google's feed lists it.

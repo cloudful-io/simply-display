@@ -168,6 +168,7 @@ describe('reaching the approval page', () => {
     expect(householdGate({ pathname: '/pair/approve', configProblem: null, householdId: HOUSEHOLD })).toEqual({
       action: 'allow',
       householdId: HOUSEHOLD,
+      viewer: 'owner',
     })
   })
 
