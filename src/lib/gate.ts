@@ -5,7 +5,8 @@
 import { isPublicPath, MIN_TOKEN_LENGTH, type AuthMode } from './auth'
 
 export type GateDecision =
-  | { action: 'allow'; householdId?: string }
+  /** `viewer`: whether the household came from the owner's session or a tablet's device token. */
+  | { action: 'allow'; householdId?: string; viewer?: Viewer }
   /** `returnHere`: after signing in, come back to this page (with its query). */
   | { action: 'redirect'; to: '/' | '/login' | '/signin' | '/account' | '/pair'; returnHere?: true }
   | { action: 'unauthorized' }
@@ -17,6 +18,12 @@ export type GateDecision =
  * proxy, which first removes any copy the browser sent.
  */
 export const HOUSEHOLD_HEADER = 'x-simply-household'
+
+/** Who is asking for the household's data: its owner, or one of its paired tablets. */
+export type Viewer = 'owner' | 'device'
+
+/** Request header carrying the `Viewer`, set and cleared by the proxy alongside HOUSEHOLD_HEADER. */
+export const VIEWER_HEADER = 'x-simply-viewer'
 
 /** Owner sign-in pages and Auth.js routes: household mode only. */
 export function isSignInPath(pathname: string): boolean {
@@ -94,8 +101,8 @@ export function householdGate(input: {
   // The shared-token login belongs to single-household mode.
   if (pathname === '/login') return { action: 'redirect', to: '/signin' }
   if (pathname === '/api/login') return { action: 'not-found' }
-  if (householdId) return { action: 'allow', householdId }
-  if (deviceHouseholdId && !isOwnerOnly(pathname)) return { action: 'allow', householdId: deviceHouseholdId }
+  if (householdId) return { action: 'allow', householdId, viewer: 'owner' }
+  if (deviceHouseholdId && !isOwnerOnly(pathname)) return { action: 'allow', householdId: deviceHouseholdId, viewer: 'device' }
   if (isApi(pathname)) return { action: 'unauthorized' }
   // The display is what a tablet opens; the other pages are for people. The approval page is often
   // reached by scanning a tablet's QR code, so sign-in comes back to it with the code.

@@ -12,7 +12,9 @@ A single Next.js application, hosted on Vercel and deployed from GitHub. It has 
 | --- | --- |
 | Tablet browser | Shows the display; holds the auth cookie; provides location and time zone |
 | Google Photos shared album page | Server fetches it to list photo URLs; the browser loads the images from `lh3.googleusercontent.com` |
-| Google Calendar secret ICS feeds | Server fetches and expands them on every calendar request |
+| Google Calendar secret ICS feeds | Single-household mode: server fetches and expands them on every calendar request |
+| Google Calendar API (`www.googleapis.com/calendar/v3`) | Household mode: server lists the owner's calendars and fetches events with their read-only grant, cached a minute per household |
+| Google OAuth (`accounts.google.com`, `oauth2.googleapis.com`) | Household mode: owner sign-in, the calendar grant, and refreshing access tokens |
 | Open-Meteo forecast (`api.open-meteo.com`) | Browser fetches current, daily (3 days) and hourly (72 hours) weather in one request (no key) |
 | Open-Meteo geocoding (`geocoding-api.open-meteo.com`) | Browser searches city names for the ad hoc city search (no key) |
 | BigDataCloud reverse geocoding | Browser looks up the town name for the tablet's location, rounded to ~1 km (no key) |
@@ -24,6 +26,7 @@ flowchart LR
   T[Tablet browser] -->|/api/photos, /api/calendar, /api/login| S[Next.js server]
   S --> GP[Google Photos share page]
   S --> GC[Google Calendar ICS feeds]
+  S --> GCA[Google Calendar API, household mode]
   T --> OM[Open-Meteo forecast + geocoding]
   T --> BDC[BigDataCloud reverse geocoding]
   T --> IMG[lh3.googleusercontent.com images]
@@ -39,7 +42,7 @@ flowchart LR
 | `src/auth.ts` | Auth.js v5 configuration: Google provider (`openid email`), encrypted JWT sessions (30 days) holding the household id, which the first sign-in creates | Auth.js |
 | `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session); 404 in single-household mode | Auth.js |
 | `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google" (afterwards it returns to `?next=` only if that's the approval page, otherwise `/account`); the owner's household with links to settings, devices and pairing, and a sign-out button. Household mode only (404 otherwise) | Server actions |
-| `src/app/settings/` | The household's display settings: members and nicknames, units, fallback location, timing. Validates like the environment variables, but reports problems instead of skipping them; keeps other stored settings. Household mode only (404 otherwise) | Server action `saveSettings` |
+| `src/app/settings/` | The household's **Calendars** (connect Google Calendar, or reconnect it; tick up to 6 of the owner's calendars and put them in order) and display settings: members and nicknames, units, fallback location, timing. Settings validate like the environment variables, but report problems instead of skipping them; other stored settings are kept. Household mode only (404 otherwise) | Server actions `connectCalendars`, `saveCalendars`, `saveSettings` |
 | `src/app/pair/` | The unpaired tablet's screen: a pairing code, a QR code for the approval page, and a fresh code when it expires. Checks every 3 seconds whether the code was approved, then opens the display. Household mode only (404 otherwise) | `/api/pair/start`, `/api/pair/status` |
 | `src/app/pair/approve/` | The owner approves a tablet's code (typed, or filled in from the QR code's `?code=`) and names it. A wrong, expired or used code says "That code didn't match". Signed-out owners sign in first and come back with the code. Household mode only (404 otherwise) | Server action `approveTablet` |
 | `src/app/devices/` | The household's tablets that haven't been removed: name, paired date and last seen (in the owner's time zone), with **Rename** and **Remove** (which revokes the device). Household mode only (404 otherwise) | Server actions `renameTablet`, `removeTablet` |
@@ -49,7 +52,7 @@ flowchart LR
 | `src/app/privacy/page.tsx`, `src/app/terms/page.tsx` | Static privacy policy and terms (drafts pending legal review), public in every auth mode | None |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days); 503 when the token isn't set up | `POST` form `token` → 303 to `/` or `/login?error=1` |
 | `src/app/api/photos` | Lists album photos, cached 1 h in server memory | `GET` → `{ photos: Photo[] }` |
-| `src/app/api/calendar` | Fetches all ICS feeds (`GOOGLE_CALENDAR_ICS_URLS` in both modes until #27), builds three days, and tags events with family members (from the household's settings in household mode) | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads |
+| `src/app/api/calendar` | Builds three days and tags events with family members. Single-household mode: fetches every ICS feed in `GOOGLE_CALENDAR_ICS_URLS`. Household mode: the household's chosen Google calendars through the Calendar API, with members from its settings; `notice: "no-calendars"` when none are chosen | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads, or when Google no longer accepts the owner's grant (the owner's response adds `reconnect: true`; a tablet's doesn't) |
 | `src/app/page.tsx` | Reads non-secret settings (environment variables, or the household's settings in household mode) and renders the display | `ClientConfig` |
 | `next.config.ts` | Security headers on every response (see Security and privacy); hides `X-Powered-By` | HTTP headers |
 
@@ -76,7 +79,12 @@ flowchart LR
 | `auth.ts` | Token digest, constant-time comparison, auth mode (open / locked / misconfigured, including the minimum token length), exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest) |
 | `config.ts` | Environment settings: client config (including family members), calendar URLs, family members with nicknames |
 | `photos.ts` | Album page parsing, link validation, cache, 10-second request timeout |
-| `calendar.ts` | Fetching feeds independently (10-second timeout each), ICS expansion into days, event details and reminders, HTML-to-text for notes, member tagging, `MAX_DAY_OFFSET` |
+| `calendar.ts` | Fetching feeds independently (10-second timeout each), ICS expansion, event details and reminders, HTML-to-text for notes, member tagging, `MAX_DAY_OFFSET`; `buildViewFromEvents` sorts any source's events into days |
+| `googleCalendar.ts` | The Google Calendar API: refreshing access tokens, the owner's calendar list, events with repeats expanded by Google (all pages), mapping them to `CalendarEvent`, and the caches (access tokens 50 minutes; each calendar's events for about a minute, fetched once for the whole 90-day range so every page and tablet shares it). A refused grant or a missing scope is a `GoogleAccessError` |
+| `householdCalendar.ts` | A household's view: its chosen Google calendars in order, through its grant. One failing calendar is marked "didn't load"; a refused grant fails the whole request |
+| `calendarSettings.ts`, `calendarChoice.ts` | The settings page's Calendars section: connection state, the owner's calendars (chosen first, in order), saving a choice (at most 6, only the owner's own calendars, names taken from Google) |
+| `googleScopes.ts` | The read-only calendar scopes asked for when connecting calendars |
+| `crypto.ts` | AES-256-GCM encryption of stored Google refresh tokens with `ENCRYPTION_KEY`; a version byte leaves room for key rotation (#29) |
 | `eventFormat.ts` | Event date/time ranges, reminders and guest summaries for display |
 | `family.ts` | `FAMILY_MEMBERS` parsing, badge labels, and finding `@Name` tags in event notes |
 | `weather.ts` | Forecast request and parsing, weather codes, compass points, place names, city search |
@@ -92,8 +100,8 @@ flowchart LR
 | `devices.ts` | Tablet name rules (trimmed, 1–40 characters, printable) and the "That code didn't match" message |
 | `pairing.ts`, `pairingSecrets.ts` | Pairing-code rules shared with the tablet's screen (alphabet, length, 10-minute lifetime, reading typed codes, the approval URL); on the server only, making codes and nonces and hashing them |
 | `db/households.ts` | Everything else: household, owner, Google grant, devices, calendars and photos. Every helper takes a `HouseholdId` and every query filters by it |
-| `gate.ts`, `gateResponse.ts` | The proxy's decisions for both modes, as pure functions; household-mode configuration checks; reading the household from the Auth.js session cookie; turning a decision into a response (and stripping any `x-simply-household` the browser sent) |
-| `household.ts` | `currentHouseholdId()`: the signed-in owner's household for this request, from the proxy's header |
+| `gate.ts`, `gateResponse.ts` | The proxy's decisions for both modes, as pure functions; household-mode configuration checks; reading the household from the Auth.js session cookie; turning a decision into a response (and stripping any `x-simply-household` or `x-simply-viewer` the browser sent) |
+| `household.ts` | `currentHouseholdId()`: the household for this request, and `currentViewer()`: whether it came from the owner's session or a tablet's device token, both from the proxy's headers |
 | `settings.ts` | Household settings: validation with a message per field, reading stored settings defensively (bad values fall back to defaults), and turning them into `ClientConfig` and members through `parseFamilyMembers` |
 | `householdConfig.ts` | Where settings come from: environment variables in single-household mode, the household's settings in household mode (`currentClientConfig`, `currentFamilyMembers`) |
 
@@ -113,7 +121,8 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 | `SLIDE_SECONDS` | No (*Settings page*) | Seconds per photo (default 15) |
 | `DATABASE_URL` | No | Postgres connection string. Setting it switches on household mode: Google sign-in for owners replaces the shared token. Not set in production until the first household moves over (#31) |
 | `AUTH_SECRET` | In household mode | Encrypts owner session cookies; at least 32 characters (`openssl rand -base64 32`). Without it, or without the Google client settings, household mode answers 503 |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Not yet used | Google OAuth web client for household sign-in (#18). Production on Vercel and the owner's `.env.local` only; read once sign-in lands (#20). Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://simply-display.vercel.app/api/auth/callback/google` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | In household mode | Google OAuth web client for owner sign-in and the calendar grant (#18). Production on Vercel and the owner's `.env.local` only. Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://simply-display.vercel.app/api/auth/callback/google`. The Google Cloud project needs the Google Calendar API enabled |
+| `ENCRYPTION_KEY` | To connect calendars (household mode) | Encrypts the owners' Google refresh tokens in the database: 32 random bytes in base64 (`openssl rand -base64 32`). Without it the settings page says calendars can't be connected. Changing it makes stored grants unreadable, so owners would have to reconnect (rotation comes with #29) |
 
 ## Deployment
 
@@ -128,7 +137,7 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 ### Data shapes
 
 - **`Photo`:** base image URL, width, height. The browser appends `=w{width}-h{height}` to get an image sized for the screen.
-- **`CalendarView`:** `{ days: CalendarDay[], calendars: CalendarSource[] }`.
+- **`CalendarView`:** `{ days: CalendarDay[], calendars: CalendarSource[], notice? }`. `notice: "no-calendars"` (household mode) means none are chosen; the card then says "No calendars selected" and to choose them in Settings.
 - **`CalendarSource`:** `{ index, name, ok }`, one per configured calendar, in configuration order. `ok` is false when its feed couldn't be fetched or read; `index` matches `CalendarEvent.calendarIndex`, so colours don't shift when a calendar fails.
 - **`CalendarDay`:** `{ date: "YYYY-MM-DD", events: CalendarEvent[] }`.
 - **`CalendarEvent`:** title, location, calendar name and index (colour), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, family members tagged with `@Name` (indexes into `FAMILY_MEMBERS`; the tags are matched on the server and tag-only lines removed from the notes), reminders (≤ 10; minutes before the start or a fixed instant; "no alert" placeholders skipped).
@@ -142,7 +151,7 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 | --- | --- | --- |
 | Photo list | Every hour | Server memory, 1 h per instance |
 | Forecast | Every 15 minutes and when the page becomes visible | None |
-| Calendar | Every 5 minutes, on every page change, and when the page becomes visible | None. Each request fetches every ICS feed. Google may take hours to reflect edits in the feeds. |
+| Calendar | Every 5 minutes, on every page change, and when the page becomes visible | Single-household mode: none; each request fetches every ICS feed, and Google may take hours to reflect edits in the feeds. Household mode: each calendar's events are cached in server memory for about a minute per instance, so edits show within a few minutes |
 | Town name | When the location changes by more than ~1 km | `localStorage` (`sd:place-name:v2`) |
 | Last location | Each successful location read (reused for up to 1 h) | `localStorage` (`sd:last-location`) |
 
@@ -169,7 +178,8 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 
 - Each event's `VALARM` blocks become reminders: minutes before the start (`RELATED=END` is counted from the end), or a fixed instant. `ACTION:NONE` and triggers before 2000 (Apple's "no alert" placeholder) are skipped.
 - The browser words them for display: "15 minutes before" for timed events, a time on a day for all-day events ("9:00 AM the day before"), or a date and time for fixed reminders.
-- Notifications set in Google Calendar itself are not in the secret iCal feed and can't be shown.
+- Single-household mode: notifications set in Google Calendar itself are not in the secret iCal feed and can't be shown.
+- Household mode: reminders are the event's notifications from the Calendar API, or the calendar's default notifications when the event uses them. An email and a pop-up at the same time show once. Google's default notifications for all-day events aren't available through the API, so an all-day event left on the defaults shows none.
 
 ### Owner sign-in (household mode)
 
@@ -198,6 +208,14 @@ sequenceDiagram
 - The session cookie is an encrypted JWT (`AUTH_SECRET`), `HttpOnly`, `SameSite=Lax`, and `Secure` over HTTPS. It lasts 30 days.
 - The proxy removes any `x-simply-household` header the browser sends, then sets it from the session. Pages and routes read it with `currentHouseholdId()` and pass it to the household-scoped helpers.
 - Sign-out clears the cookie. Sessions aren't stored on the server, so a copied cookie works until it expires.
+
+### Connecting calendars (household mode)
+
+- Sign-in asks only for `openid email`. On the settings page, **Connect Google Calendar** signs the owner in again through Auth.js with the read-only scopes `calendar.calendarlist.readonly` and `calendar.events.readonly`, `access_type=offline` and `prompt=consent`, so Google returns a refresh token. It uses the same redirect URL as sign-in.
+- Auth.js's `jwt` callback stores that refresh token in `google_grants`, encrypted with `ENCRYPTION_KEY`, with the scopes granted. A plain sign-in has no refresh token and leaves the grant alone. If the owner unticks calendar access on Google's consent screen, the grant lacks the scopes and the settings page asks to connect again.
+- The owner ticks up to 6 calendars and orders them; they're saved to `calendars` with their position, which sets the legend order and colours. Names come from Google (the owner's own name for a calendar if they set one).
+- If Google refuses the grant (revoked, or expired after six months unused), the calendar request answers 502. A tablet keeps its last good calendar with "Calendar may be out of date"; the owner's display adds **Reconnect Google**, and the settings page says access stopped working, with a **Reconnect Google** button. Reconnecting replaces the grant and starts fresh caches.
+- iCal addresses per household (decided in #17) aren't offered yet; only Google calendars are shown in household mode.
 
 ### Tablet pairing (household mode)
 
@@ -271,10 +289,11 @@ sequenceDiagram
 
   The IP address is the first `x-forwarded-for` entry, which Vercel sets; it's used only for these counts.
 - Household mode: paired tablets send their own device token (32 random bytes, stored only as a SHA-256 hash, rotated after 30 days), which opens only the display and its APIs; removing a tablet revokes its token.
+- Household mode: Google refresh tokens are encrypted (AES-256-GCM) with `ENCRYPTION_KEY`, which is kept outside the database. Calendar access is read-only, and asked for only when the owner connects calendars. The proxy says whether a request came from the owner or a tablet (`x-simply-viewer`), so only the owner is told to reconnect Google.
 - Household mode: owners sign in with Google (`openid email` only, verified emails only). Their session is an encrypted cookie, and the proxy, not the browser, decides which household a request is for. Household data is only read through helpers scoped to that household.
 - Pairing codes and the tablet's nonce are stored only as hashes. A code is bound to the nonce cookie of the tablet that asked for it, so only that tablet learns whether it was approved.
 - Security headers on every response: a Content-Security-Policy listing only the hosts the app uses, no framing (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), `nosniff`, `Referrer-Policy: no-referrer`, a Permissions-Policy allowing only location, and no `X-Powered-By`.
-- Requests to Google (album and each calendar feed) time out after 10 seconds.
+- Requests to Google (album, each calendar feed, and each Calendar API or token request) time out after 10 seconds.
 - `npm run dev` listens on this computer only.
 - Photo image URLs are visible to the browser; they're the same URLs anyone with the album link can see.
 - Event notes are flattened to plain text on the server and rendered as text, never as HTML. Only `https://` video links are kept, and they're shown as text, not links.

@@ -1,7 +1,7 @@
 import { getToken } from 'next-auth/jwt'
 import { NextResponse, type NextRequest } from 'next/server'
 import { isUuid } from './db/sql'
-import { HOUSEHOLD_HEADER, type GateDecision } from './gate'
+import { HOUSEHOLD_HEADER, VIEWER_HEADER, type GateDecision } from './gate'
 
 /** The household in the owner's Auth.js session cookie, if it's present, intact and unexpired. */
 export async function ownerHouseholdId(request: NextRequest): Promise<string | null> {
@@ -24,7 +24,9 @@ export function respond(request: NextRequest, decision: GateDecision): NextRespo
       // Only the proxy says which household a request is for: drop whatever the browser sent.
       const headers = new Headers(request.headers)
       headers.delete(HOUSEHOLD_HEADER)
+      headers.delete(VIEWER_HEADER)
       if (decision.householdId) headers.set(HOUSEHOLD_HEADER, decision.householdId)
+      if (decision.householdId && decision.viewer) headers.set(VIEWER_HEADER, decision.viewer)
       return NextResponse.next({ request: { headers } })
     }
     case 'redirect': {

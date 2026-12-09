@@ -1,6 +1,6 @@
 import { headers } from 'next/headers'
 import { isUuid, type HouseholdId } from './db/sql'
-import { HOUSEHOLD_HEADER } from './gate'
+import { HOUSEHOLD_HEADER, VIEWER_HEADER, type Viewer } from './gate'
 
 /**
  * The household this request is for, from the header the proxy sets after checking the owner's
@@ -10,4 +10,10 @@ import { HOUSEHOLD_HEADER } from './gate'
 export async function currentHouseholdId(): Promise<HouseholdId | null> {
   const value = (await headers()).get(HOUSEHOLD_HEADER)
   return value && isUuid(value) ? (value as HouseholdId) : null
+}
+
+/** Whether this request came from the household's owner or one of its tablets (set by the proxy); null outside household mode. */
+export async function currentViewer(): Promise<Viewer | null> {
+  const value = (await headers()).get(VIEWER_HEADER)
+  return value === 'owner' || value === 'device' ? value : null
 }

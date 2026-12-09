@@ -20,7 +20,10 @@ export interface CalendarEvent {
   /** Video call link, when the event has one. */
   conference: string
   recurring: boolean
-  /** Reminders carried in the feed (Google leaves out the notifications set in Google itself). */
+  /**
+   * Reminders. From an iCal feed, only the alarms it carries (Google leaves out the notifications set
+   * in Google itself); from the Google Calendar API, the event's notifications, including the calendar's defaults.
+   */
   reminders: Reminder[]
   /** Family members tagged with @name in the notes, as indexes into FAMILY_MEMBERS. */
   members: number[]
@@ -86,7 +89,7 @@ function calendarName(ics: string, index: number): string {
 }
 
 const MAX_DESCRIPTION = 4000
-const MAX_ATTENDEES = 50
+export const MAX_ATTENDEES = 50
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
@@ -156,7 +159,7 @@ function eventDetails(item: IcalEvent, family: FamilyMember[]) {
   }
 }
 
-const MAX_REMINDERS = 10
+export const MAX_REMINDERS = 10
 // Apple Calendar marks "no alert" with ACTION:NONE and a fixed trigger in 1976; skip anything that old.
 const EARLIEST_REMINDER = Date.UTC(2000, 0, 1)
 
@@ -251,6 +254,80 @@ export interface CalendarSource {
 export interface CalendarView {
   days: CalendarDay[]
   calendars: CalendarSource[]
+  /** Set when there is nothing to show yet: the household hasn't picked any calendars. */
+  notice?: 'no-calendars'
+}
+
+/** One calendar's events, already expanded, or null when it couldn't be loaded this time. */
+export interface LoadedCalendar {
+  name: string
+  events: CalendarEvent[] | null
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * The instants to ask a source for: a generous window around the days shown, since exact day
+ * membership is decided per time zone afterwards.
+ */
+export function queryWindow(now: Date, startOffset: number, dayCount: number): { after: Date; before: Date } {
+  return {
+    after: new Date(now.getTime() + (startOffset - 2) * DAY_MS),
+    before: new Date(now.getTime() + (startOffset + dayCount + 2) * DAY_MS),
+  }
+}
+
+/**
+ * Sort already-expanded events into `dayCount` days, starting `startOffset` days after the day
+ * containing `now` in `timeZone` (0 = today). Calendars keep their position as their index (and
+ * colour); one that is `null` is reported as not loaded while the others still show.
+ */
+export function buildViewFromEvents(
+  loaded: LoadedCalendar[],
+  now: Date,
+  timeZone: string,
+  dayCount = 3,
+  startOffset = 0,
+): CalendarView {
+  const firstDay = addDays(dayKey(now, timeZone), startOffset)
+  const days: CalendarDay[] = Array.from({ length: dayCount }, (_, i) => ({ date: addDays(firstDay, i), events: [] }))
+  const lastDay = days[days.length - 1].date
+
+  const calendars = loaded.map(({ name, events }, index): CalendarSource => {
+    if (events === null) return { index, name, ok: false }
+    for (const event of events) {
+      const [from, to] = coveredDays(event, timeZone)
+      if (to < firstDay || from > lastDay) continue
+      for (const day of days) {
+        if (day.date >= from && day.date <= to) day.events.push(event)
+      }
+    }
+    return { index, name, ok: true }
+  })
+
+  for (const day of days) day.events.sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
+  return { days, calendars }
+}
+
+/** Expand one ICS feed's events (including recurring ones) between two instants. Throws if it can't be read. */
+function expandFeed(
+  ics: string,
+  calendar: string,
+  calendarIndex: number,
+  after: Date,
+  before: Date,
+  family: FamilyMember[],
+): CalendarEvent[] {
+  // maxIterations 0 = unlimited; iteration still stops at `before`.
+  const expander = new IcalExpander({ ics, maxIterations: 0, skipInvalidDates: true })
+  const { events, occurrences } = expander.between(after, before) as unknown as {
+    events: IcalEvent[]
+    occurrences: IcalOccurrence[]
+  }
+  return [
+    ...events.map((e) => toEvent(e, e.startDate, e.endDate, calendar, calendarIndex, family)),
+    ...occurrences.map((o) => toEvent(o.item, o.startDate, o.endDate, calendar, calendarIndex, family)),
+  ]
 }
 
 /**
@@ -267,46 +344,18 @@ export function buildCalendarView(
   startOffset = 0,
   family: FamilyMember[] = [],
 ): CalendarView {
-  const firstDay = addDays(dayKey(now, timeZone), startOffset)
-  const days: CalendarDay[] = Array.from({ length: dayCount }, (_, i) => ({ date: addDays(firstDay, i), events: [] }))
-  const lastDay = days[days.length - 1].date
-
-  // Query a generous window; exact day membership is decided per time zone below.
-  const DAY = 24 * 60 * 60 * 1000
-  const after = new Date(now.getTime() + (startOffset - 2) * DAY)
-  const before = new Date(now.getTime() + (startOffset + dayCount + 2) * DAY)
-
-  const calendars = feeds.map((ics, calendarIndex): CalendarSource => {
-    if (ics === null) return { index: calendarIndex, name: `Calendar ${calendarIndex + 1}`, ok: false }
-    const calendar = calendarName(ics, calendarIndex)
-    let all: CalendarEvent[]
+  const { after, before } = queryWindow(now, startOffset, dayCount)
+  const loaded = feeds.map((ics, calendarIndex): LoadedCalendar => {
+    if (ics === null) return { name: `Calendar ${calendarIndex + 1}`, events: null }
+    const name = calendarName(ics, calendarIndex)
     try {
-      // maxIterations 0 = unlimited; iteration still stops at `before`.
-      const expander = new IcalExpander({ ics, maxIterations: 0, skipInvalidDates: true })
-      const { events, occurrences } = expander.between(after, before) as unknown as {
-        events: IcalEvent[]
-        occurrences: IcalOccurrence[]
-      }
-      all = [
-        ...events.map((e) => toEvent(e, e.startDate, e.endDate, calendar, calendarIndex, family)),
-        ...occurrences.map((o) => toEvent(o.item, o.startDate, o.endDate, calendar, calendarIndex, family)),
-      ]
+      return { name, events: expandFeed(ics, name, calendarIndex, after, before, family) }
     } catch (error) {
       console.error(`calendar ${calendarIndex + 1}: could not read feed`, error)
-      return { index: calendarIndex, name: calendar, ok: false }
+      return { name, events: null }
     }
-    for (const event of all) {
-      const [from, to] = coveredDays(event, timeZone)
-      if (to < firstDay || from > lastDay) continue
-      for (const day of days) {
-        if (day.date >= from && day.date <= to) day.events.push(event)
-      }
-    }
-    return { index: calendarIndex, name: calendar, ok: true }
   })
-
-  for (const day of days) day.events.sort((a, b) => sortKey(a).localeCompare(sortKey(b)))
-  return { days, calendars }
+  return buildViewFromEvents(loaded, now, timeZone, dayCount, startOffset)
 }
 
 /** Days only; see `buildCalendarView`. */

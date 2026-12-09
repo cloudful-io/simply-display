@@ -7,7 +7,7 @@ import { migrate } from '@/lib/db/migrate'
 import { approvePairing, claimPairing, createPairingCode } from '@/lib/db/pairing'
 import type { Db, HouseholdId } from '@/lib/db/sql'
 import { DEVICE_COOKIE, LAST_SEEN_EVERY_MS, RESEND_AFTER_MS, ROTATE_AFTER_MS, ROTATION_GRACE_MS } from '@/lib/deviceToken'
-import { householdGate, HOUSEHOLD_HEADER } from '@/lib/gate'
+import { householdGate, HOUSEHOLD_HEADER, VIEWER_HEADER } from '@/lib/gate'
 import { currentFamilyMembers } from '@/lib/householdConfig'
 import { PAIR_COOKIE } from '@/lib/pairing'
 import { hashPairingNonce, newPairingNonce } from '@/lib/pairingSecrets'
@@ -52,7 +52,7 @@ describe('the gate with device tokens', () => {
 
   it("lets a paired tablet into the display and its APIs, carrying its household", () => {
     for (const pathname of ['/', '/api/calendar', '/api/photos']) {
-      expect(gate(pathname, A), pathname).toEqual({ action: 'allow', householdId: A })
+      expect(gate(pathname, A), pathname).toEqual({ action: 'allow', householdId: A, viewer: 'device' })
     }
   })
 
@@ -67,8 +67,8 @@ describe('the gate with device tokens', () => {
   it('sends a paired tablet from /pair back to the display, and prefers an owner session', () => {
     expect(gate('/pair', A)).toEqual({ action: 'redirect', to: '/' })
     expect(gate('/pair', null)).toEqual({ action: 'allow' })
-    expect(gate('/', A, B)).toEqual({ action: 'allow', householdId: B })
-    expect(gate('/settings', A, B)).toEqual({ action: 'allow', householdId: B })
+    expect(gate('/', A, B)).toEqual({ action: 'allow', householdId: B, viewer: 'owner' })
+    expect(gate('/settings', A, B)).toEqual({ action: 'allow', householdId: B, viewer: 'owner' })
   })
 })
 
@@ -209,6 +209,7 @@ describe('the proxy with device tokens', () => {
       const response = await get(path, tablet.token)
       expect(response.headers.get('x-middleware-next'), path).toBe('1')
       expect(forwarded(response)[HOUSEHOLD_HEADER], path).toBe(household)
+      expect(forwarded(response)[VIEWER_HEADER], path).toBe('device')
     }
     expect((await get('/settings', tablet.token)).headers.get('location')).toBe('https://display.test/signin')
     expect((await get('/pair', tablet.token)).headers.get('location')).toBe('https://display.test/')

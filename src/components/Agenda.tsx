@@ -17,6 +17,7 @@ const loadAgenda = (offset: number) =>
     offset,
     days: r.days,
     calendars: r.calendars,
+    notice: r.notice,
   }))
 
 function dayLabel(date: string, today: string): string {
@@ -52,7 +53,7 @@ export default function Agenda({ session, isWakingTap, members }: Props) {
   const canGoForward = offset + PAGE_DAYS <= MAX_DAY_OFFSET
 
   const load = useCallback(() => loadAgenda(offset), [offset])
-  const { data, error } = usePolling(load, 5 * 60 * 1000)
+  const { data, error, reconnect } = usePolling(load, 5 * 60 * 1000)
   const loadingOther = data !== null && data.offset !== offset
 
   const [selected, setSelected] = useState<{ event: CalendarEvent; session: number } | null>(null)
@@ -113,11 +114,36 @@ export default function Agenda({ session, isWakingTap, members }: Props) {
     </div>
   )
 
+  // Only ever sent to the owner: a tablet just keeps its last good calendar.
+  const reconnectLink = reconnect ? (
+    <>
+      {' · '}
+      <a href="/settings#calendars">Reconnect Google</a>
+    </>
+  ) : null
+
   if (!data) {
     return (
       <div className="agenda">
         {navBar}
-        <div className="card muted">{error ?? 'Loading calendar…'}</div>
+        <div className="card muted">
+          {error ?? 'Loading calendar…'}
+          {reconnect ? (
+            <>
+              {' '}
+              <a href="/settings#calendars">Reconnect Google</a>
+            </>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
+  if (data.notice === 'no-calendars') {
+    return (
+      <div className="agenda">
+        <div className="card muted">
+          No calendars selected. Choose them in Settings, on your phone or computer.
+        </div>
       </div>
     )
   }
@@ -192,7 +218,12 @@ export default function Agenda({ session, isWakingTap, members }: Props) {
           </section>
         ))}
       </div>
-      {error && !loadingOther ? <div className="stale">Calendar may be out of date</div> : null}
+      {error && !loadingOther ? (
+        <div className="stale">
+          Calendar may be out of date
+          {reconnectLink}
+        </div>
+      ) : null}
       {open ? <EventDetail event={open} members={members} onClose={() => setSelected(null)} /> : null}
     </div>
   )

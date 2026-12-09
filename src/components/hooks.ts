@@ -12,16 +12,17 @@ export function useNow(intervalMs = 1000): Date {
   return now
 }
 
-/** Poll an async loader; keeps the last good value when a refresh fails. */
+/** Poll an async loader; keeps the last good value when a refresh fails. `reconnect` comes from the failed response (see `getJson`). */
 export function usePolling<T>(load: (() => Promise<T>) | null, intervalMs: number) {
-  const [state, setState] = useState<{ data: T | null; error: string | null }>({ data: null, error: null })
+  const [state, setState] = useState<{ data: T | null; error: string | null; reconnect: boolean }>({ data: null, error: null, reconnect: false })
   useEffect(() => {
     if (!load) return
     let cancelled = false
     const run = () =>
       load().then(
-        (data) => !cancelled && setState({ data, error: null }),
-        (error: Error) => !cancelled && setState((s) => ({ data: s.data, error: error.message })),
+        (data) => !cancelled && setState({ data, error: null, reconnect: false }),
+        (error: Error) =>
+          !cancelled && setState((s) => ({ data: s.data, error: error.message, reconnect: error instanceof RequestError && error.reconnect })),
       )
     run()
     const id = window.setInterval(run, intervalMs)
@@ -58,6 +59,16 @@ export function useWakeLock() {
   }, [])
 }
 
+/** A failed request, with the server's message. `reconnect`: the owner needs to reconnect Google (only ever sent to the owner). */
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly reconnect = false,
+  ) {
+    super(message)
+  }
+}
+
 export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { cache: 'no-store' })
   const body = await res.json().catch(() => ({}))
@@ -67,6 +78,6 @@ export async function getJson<T>(url: string): Promise<T> {
     window.location.replace(new URL('/', window.location.href))
     throw new Error('Signed out')
   }
-  if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`)
+  if (!res.ok) throw new RequestError(body.error ?? `Request failed (${res.status})`, body.reconnect === true)
   return body as T
 }

@@ -232,6 +232,23 @@ export async function addCalendar(db: Db, householdId: HouseholdId, calendar: Ca
   return toCalendar(rows[0])
 }
 
+/** The household's Google calendars become exactly these, in this order (position 0 first). iCal rows are left alone. */
+export async function replaceGoogleCalendars(
+  db: Db,
+  householdId: HouseholdId,
+  calendars: { googleCalendarId: string; displayName: string }[],
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.query(`DELETE FROM calendars WHERE household_id = $1 AND source = 'google'`, [householdId])
+    for (const [position, c] of calendars.entries()) {
+      await tx.query(
+        `INSERT INTO calendars (household_id, source, google_calendar_id, display_name, position) VALUES ($1, 'google', $2, $3, $4)`,
+        [householdId, c.googleCalendarId, c.displayName, position],
+      )
+    }
+  })
+}
+
 // ---------- Photos ----------
 
 interface PhotoRow {
