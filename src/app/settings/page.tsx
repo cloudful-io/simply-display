@@ -14,6 +14,7 @@ import { connectCalendars } from './calendarActions'
 import CalendarPicker from './CalendarPicker'
 import { connectPhotos } from './photoActions'
 import PhotoPicker from './PhotoPicker'
+import DeleteHousehold from './DeleteHousehold'
 import SettingsForm from './SettingsForm'
 import SettingsTabs from './SettingsTabs'
 
@@ -63,6 +64,7 @@ export default async function SettingsPage() {
               ),
             },
             { id: 'weather', label: 'Weather', content: <SettingsForm initial={form} part="weather" /> },
+            { id: 'household', label: 'Household', content: <DeleteHousehold name={household.name} /> },
           ]}
         />
       </article>

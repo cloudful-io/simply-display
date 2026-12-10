@@ -5,7 +5,7 @@
  * server. Tests use the in-memory store.
  */
 import { randomUUID } from 'node:crypto'
-import { decryptBytes, encryptBytes } from './crypto'
+import { decryptBytes, encryptBytes } from './crypto.ts'
 
 export interface StoredFile {
   body: ReadableStream<Uint8Array>
@@ -13,15 +13,26 @@ export interface StoredFile {
 }
 
 export interface PhotoStore {
+  /**
+   * Refuses to replace an existing file: files are written once, because Blob storage's CDN can keep
+   * serving an overwritten file's old content for a long time. A changed file gets a new key.
+   */
   put(key: string, bytes: Uint8Array, contentType: string): Promise<void>
-  /** Null when there's no such file. */
-  get(key: string): Promise<StoredFile | null>
+  /** Null when there's no such file. `fresh` reads from storage itself, not the CDN's cache. */
+  get(key: string, options?: { fresh?: boolean }): Promise<StoredFile | null>
   delete(keys: string[]): Promise<void>
+  /** Every key under `prefix`, such as a household's folder. */
+  list(prefix: string): Promise<string[]>
+}
+
+/** A household's folder: everything stored for it, deleted with the household. */
+export function householdFolder(householdId: string): string {
+  return `households/${householdId}/`
 }
 
 /** A new, unguessable key in the household's folder. */
 export function newPhotoKey(householdId: string): string {
-  return `households/${householdId}/${randomUUID()}`
+  return `${householdFolder(householdId)}${randomUUID()}`
 }
 
 /** Where a photo's settings-page thumbnail is kept, beside its copy (photos copied before thumbnails have none). */
@@ -64,8 +75,8 @@ export function encryptedStore(inner: PhotoStore, env: NodeJS.ProcessEnv = proce
     async put(key, bytes, contentType) {
       await inner.put(key, encryptBytes(withContentType(bytes, contentType), key, env), 'application/octet-stream')
     },
-    async get(key) {
-      const file = await inner.get(key)
+    async get(key, options) {
+      const file = await inner.get(key, options)
       if (!file) return null
       const plain = decryptBytes(new Uint8Array(await new Response(file.body).arrayBuffer()), key, env)
       const typeLength = plain[0]
@@ -75,11 +86,12 @@ export function encryptedStore(inner: PhotoStore, env: NodeJS.ProcessEnv = proce
       }
     },
     delete: (keys) => inner.delete(keys),
+    list: (prefix) => inner.list(prefix),
   }
 }
 
-/** Private Vercel Blob storage, as is. The SDK is loaded on first use. */
-function rawBlobStore(env: NodeJS.ProcessEnv): PhotoStore {
+/** Private Vercel Blob storage, as is (the files are encrypted already). The SDK is loaded on first use. */
+export function rawBlobStore(env: NodeJS.ProcessEnv): PhotoStore {
   const token = env.BLOB_READ_WRITE_TOKEN?.trim()
   const sdk = () => import('@vercel/blob')
   return {
@@ -87,9 +99,9 @@ function rawBlobStore(env: NodeJS.ProcessEnv): PhotoStore {
       const { put } = await sdk()
       await put(key, Buffer.from(bytes), { access: 'private', contentType, addRandomSuffix: false, token })
     },
-    async get(key) {
+    async get(key, options) {
       const { get } = await sdk()
-      const result = await get(key, { access: 'private', token })
+      const result = await get(key, { access: 'private', token, ...(options?.fresh ? { useCache: false } : {}) })
       if (!result || result.statusCode !== 200) return null
       return { body: result.stream, contentType: result.blob.contentType }
     },
@@ -97,6 +109,17 @@ function rawBlobStore(env: NodeJS.ProcessEnv): PhotoStore {
       if (keys.length === 0) return
       const { del } = await sdk()
       await del(keys, { token })
+    },
+    async list(prefix) {
+      const { list } = await sdk()
+      const keys: string[] = []
+      let cursor: string | undefined
+      do {
+        const page = await list({ prefix, cursor, limit: 1000, token })
+        keys.push(...page.blobs.map((b) => b.pathname))
+        cursor = page.hasMore ? page.cursor : undefined
+      } while (cursor)
+      return keys
     },
   }
 }
@@ -107,6 +130,8 @@ export function memoryStore(): PhotoStore & { files: Map<string, { bytes: Uint8A
   return {
     files,
     async put(key, bytes, contentType) {
+      // Like Vercel Blob (without allowOverwrite): an existing file is never replaced.
+      if (files.has(key)) throw new Error('This blob already exists')
       files.set(key, { bytes, contentType })
     },
     async get(key) {
@@ -115,6 +140,9 @@ export function memoryStore(): PhotoStore & { files: Map<string, { bytes: Uint8A
     },
     async delete(keys) {
       for (const key of keys) files.delete(key)
+    },
+    async list(prefix) {
+      return [...files.keys()].filter((key) => key.startsWith(prefix))
     },
   }
 }

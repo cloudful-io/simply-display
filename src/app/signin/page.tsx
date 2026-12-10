@@ -18,11 +18,26 @@ const ERRORS: Record<string, string> = {
   RateLimited: 'Too many sign-in attempts from this network. Wait a few minutes, then try again.',
 }
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string; next?: string }> }) {
+// After an owner deletes their household (settings page).
+const DELETED: Record<string, { text: string; error?: boolean }> = {
+  '1': { text: 'Your household was deleted.' },
+  revoked: { text: 'Your household was deleted, and its Google access was revoked.' },
+  'revoke-failed': {
+    text: 'Your household was deleted, but Google couldn’t be reached to revoke its access. Remove Simply Display on your Google Account permissions page.',
+    error: true,
+  },
+}
+
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; next?: string; deleted?: string }>
+}) {
   // The mode comes from the server's environment at request time, not at build time.
   await connection()
   if (appMode() !== 'household') notFound()
-  const { error, next } = await searchParams
+  const { error, next, deleted } = await searchParams
+  const deletedNotice = deleted ? DELETED[deleted] : undefined
   // Only the approval page is a place to come back to; anything else goes to the account page.
   const redirectTo = signInReturnPath(next)
 
@@ -38,6 +53,17 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       <form action={signInWithGoogle}>
         <h1>Simply Display</h1>
         <p>Sign in with Google to set up your household’s display. The first sign-in creates your household.</p>
+        {deletedNotice ? (
+          <p className={deletedNotice.error ? 'login-error' : 'login-notice'} role="status">
+            {deletedNotice.text}
+            {deletedNotice.error ? (
+              <>
+                {' '}
+                <a href="https://myaccount.google.com/connections">Open Google Account permissions</a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         {error ? <p className="login-error">{ERRORS[error] ?? 'Sign-in didn’t complete. Please try again.'}</p> : null}
         <button type="submit">Sign in with Google</button>
         <p className="login-legal">
