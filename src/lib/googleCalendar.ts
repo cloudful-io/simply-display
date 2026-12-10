@@ -62,6 +62,26 @@ export async function refreshAccessToken(
   return { token: body.access_token, expiresAt: now + (body.expires_in ?? 3600) * 1000 }
 }
 
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
+
+/**
+ * Revokes the owner's grant with Google, which also ends access through any token issued from it.
+ * A token Google no longer knows (revoked already, or expired) counts as revoked. Throws on anything else.
+ */
+export async function revokeGoogleToken(refreshToken: string, fetchImpl: Fetch = fetch): Promise<void> {
+  const res = await fetchImpl(REVOKE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token: refreshToken }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  })
+  if (res.ok) return
+  const body = (await res.json().catch(() => ({}))) as { error?: string }
+  if (res.status === 400 && body.error === 'invalid_token') return
+  throw new Error(`Google token revocation failed with status ${res.status}${body.error ? ` (${body.error})` : ''}`)
+}
+
 /** A GET on the Calendar API. 401 and a missing scope are GoogleAccessError; other failures plain errors. */
 async function apiGet<T>(path: string, params: Record<string, string>, accessToken: string, fetchImpl: Fetch): Promise<T> {
   const url = `${API}${path}?${new URLSearchParams(params)}`

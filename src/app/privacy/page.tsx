@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'How Simply Display handles household data and Google user data.',
 }
 
-const LAST_UPDATED = 'December 7, 2026'
+const LAST_UPDATED = 'December 9, 2026'
 // TODO(#18): replace with the real address once the product domain is chosen.
 const CONTACT_EMAIL = 'privacy@<domain-to-be-decided>'
 
@@ -87,8 +87,9 @@ export default function PrivacyPage() {
         <ul>
           <li>We keep your data for as long as your household exists.</li>
           <li>
-            When you delete your household, we delete its devices, settings, stored Google tokens, iCal addresses and
-            photo copies.
+            You can delete your household at any time on the Settings page (Household tab). That deletes its devices,
+            settings, calendars, stored Google tokens, iCal addresses and photo copies, and asks Google to revoke the
+            access you gave Simply Display. Its tablets go back to the pairing screen.
           </li>
           <li>
             Removing a tablet from your Devices list stops it working on its next request. Picking photos again

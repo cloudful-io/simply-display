@@ -121,6 +121,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .login input { background: var(--card); color: var(--text); -webkit-user-select: text; user-select: text; }
 .login button { background: #f5f5f5; color: #000; font-weight: 600; }
 .login .login-error { color: #f87171; }
+.login .login-notice { color: #86efac; }
 .login a { color: #93c5fd; }
 .login .login-legal { font-size: 0.9rem; }
 
@@ -318,6 +319,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .settings .settings-tabs button:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
 .settings-tab-alert { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #f87171; color: #000; font-size: 0.75rem; font-weight: 700; }
 .settings-panel[hidden] { display: none; }
+.settings-danger { border-color: #7f1d1d; }
+.settings .settings-delete { background: #b91c1c; color: #fff; border-color: #b91c1c; align-self: flex-start; }
 .settings-section h2 { margin: 0; font-size: 1rem; font-weight: 600; }
 .settings-section form { display: flex; flex-direction: column; gap: 12px; }
 .settings .settings-section form > button { align-self: flex-start; }

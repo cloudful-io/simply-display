@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:migrate": "node --env-file-if-exists=.env.local scripts/db-migrate.mts"
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/db-migrate.mts",
+    "rotate-key": "node --env-file-if-exists=.env.local scripts/rotate-key.mts"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",

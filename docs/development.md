@@ -20,6 +20,7 @@
 - Tests: `npm test`
 - Build: `npm run build`
 - Database migrations: `npm run db:migrate` (needs `DATABASE_URL`; see below)
+- Encryption key rotation: `npm run rotate-key` (see below)
 
 ## Local database
 
@@ -37,6 +38,7 @@ The app runs without a database. Household mode, which is still being built, use
 - To try household mode, set `DATABASE_URL`, `AUTH_SECRET` (`openssl rand -base64 32`), `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, run the migrations, then `npm run dev` and open http://localhost:3000/signin. Google only accepts the redirect URLs registered on the OAuth client, so use port 3000 and the `localhost` name, and sign in with an account on the consent screen's test-user list.
 - To try calendars in household mode, also set `ENCRYPTION_KEY` (`openssl rand -base64 32`), make sure the Google Cloud project has the Google Calendar API enabled, then use **Connect Google Calendar** on http://localhost:3000/settings.
 - To try photos in household mode, also create a **private** Blob store in the Vercel project, put its `BLOB_READ_WRITE_TOKEN` in `.env.local`, enable the Google Photos Picker API in the Google Cloud project, then use **Connect Google Photos** on the settings page. Photos picked locally are stored in that Blob store.
+- To rotate `ENCRYPTION_KEY`, set the new key as `ENCRYPTION_KEY` and the old one as `ENCRYPTION_KEY_PREVIOUS`, then run `npm run rotate-key` (it also reads `.env.local`). Remove `ENCRYPTION_KEY_PREVIOUS` once it reports no failures. See the architecture doc's *Rotating the encryption key*.
 - Schema changes go in a new numbered file (`0002_….sql`). Never edit a migration that has been applied: the runner refuses a changed file.
 - Household data goes through `src/lib/db/households.ts`, whose helpers all take a household id. Only `src/lib/db/entry.ts` looks things up before a household is known.
 
