@@ -9,9 +9,13 @@ import { appMode } from '@/lib/mode'
 import { loadCalendarSettings, type CalendarSettings } from '@/lib/calendarSettings'
 import { ENCRYPTION_KEY_PROBLEM } from '@/lib/crypto'
 import { settingsFromStored, settingsToForm } from '@/lib/settings'
+import { loadPhotoSettings, type PhotoSettings } from '@/lib/photoSettings'
 import { connectCalendars } from './calendarActions'
 import CalendarPicker from './CalendarPicker'
+import { connectPhotos } from './photoActions'
+import PhotoPicker from './PhotoPicker'
 import SettingsForm from './SettingsForm'
+import SettingsTabs from './SettingsTabs'
 
 export const metadata: Metadata = { title: 'Settings · Simply Display' }
 
@@ -24,7 +28,8 @@ export default async function SettingsPage() {
   const db = await getDb()
   const household = await getHousehold(db, householdId)
   if (!household) redirect('/account')
-  const calendars = await loadCalendarSettings(db, householdId)
+  const form = settingsToForm(settingsFromStored(household.settings))
+  const [calendars, photos] = await Promise.all([loadCalendarSettings(db, householdId), loadPhotoSettings(db, householdId)])
 
   return (
     <main className="settings">
@@ -33,8 +38,33 @@ export default async function SettingsPage() {
         <p className="settings-nav">
           <Link href="/account">{household.name}</Link> · <Link href="/">Open the display</Link>
         </p>
-        <Calendars settings={calendars} />
-        <SettingsForm initial={settingsToForm(settingsFromStored(household.settings))} />
+        <SettingsTabs
+          tabs={[
+            {
+              id: 'calendars',
+              label: 'Calendars',
+              alert: calendars.status === 'reconnect' || (calendars.status === 'connected' && calendars.missing.length > 0),
+              content: (
+                <>
+                  <Calendars settings={calendars} />
+                  <SettingsForm initial={form} part="members" />
+                </>
+              ),
+            },
+            {
+              id: 'photos',
+              label: 'Photos',
+              alert: photos.status === 'misconfigured',
+              content: (
+                <>
+                  <Photos settings={photos} />
+                  <SettingsForm initial={form} part="timing" />
+                </>
+              ),
+            },
+            { id: 'weather', label: 'Weather', content: <SettingsForm initial={form} part="weather" /> },
+          ]}
+        />
       </article>
     </main>
   )
@@ -53,8 +83,7 @@ function Calendars({ settings }: { settings: CalendarSettings }) {
   const savedList = (names: string[]) =>
     names.length ? <p className="settings-help">Showing now: {names.join(', ')}.</p> : null
   return (
-    <section className="settings-section" id="calendars" aria-labelledby="calendars-title">
-      <h2 id="calendars-title">Calendars</h2>
+    <div className="settings-section">
       {settings.status === 'misconfigured' ? (
         <p className="settings-error">Calendars can’t be connected yet: {ENCRYPTION_KEY_PROBLEM}</p>
       ) : settings.status === 'not-connected' ? (
@@ -88,6 +117,30 @@ function Calendars({ settings }: { settings: CalendarSettings }) {
           <CalendarPicker choices={settings.choices} chosen={settings.chosen} />
         </>
       )}
-    </section>
+    </div>
+  )
+}
+
+/** Picking photos for the slideshow in the Google Photos Picker. */
+function Photos({ settings }: { settings: PhotoSettings }) {
+  return (
+    <div className="settings-section">
+      {settings.status === 'misconfigured' ? (
+        <p className="settings-error">Photos can’t be picked yet: {settings.problem}</p>
+      ) : settings.status === 'not-connected' ? (
+        <>
+          <p className="settings-help">
+            Pick photos for the slideshow in Google Photos. Google will ask you to allow access to the photos you pick; the display
+            never sees the rest of your library.
+            {settings.count ? ` The display has ${settings.count} photos already; they keep showing.` : ''}
+          </p>
+          <form action={connectPhotos}>
+            <button type="submit">Connect Google Photos</button>
+          </form>
+        </>
+      ) : (
+        <PhotoPicker photos={settings.photos} />
+      )}
+    </div>
   )
 }

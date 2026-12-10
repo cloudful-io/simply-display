@@ -45,6 +45,24 @@ export interface SettingsForm {
 }
 
 export type SettingsField = 'members' | 'temperatureUnit' | 'fallbackLocation' | 'idleSeconds' | 'slideSeconds'
+
+/** The settings page saves its parts separately: family members, weather, and slideshow timing. */
+export type SettingsPart = 'members' | 'weather' | 'timing'
+
+const PART_FIELDS: Record<SettingsPart, (keyof SettingsForm)[]> = {
+  members: ['members'],
+  weather: ['temperatureUnit', 'latitude', 'longitude', 'locationName'],
+  timing: ['idleSeconds', 'slideSeconds'],
+}
+
+export const isSettingsPart = (value: unknown): value is SettingsPart => typeof value === 'string' && Object.hasOwn(PART_FIELDS, value)
+
+/** The saved settings with one part replaced by what was submitted; the other parts stay as saved. */
+export function withSettingsPart(saved: SettingsForm, submitted: SettingsForm, part: SettingsPart): SettingsForm {
+  const merged = { ...saved }
+  for (const field of PART_FIELDS[part]) Object.assign(merged, { [field]: submitted[field] })
+  return merged
+}
 export type SettingsErrors = Partial<Record<SettingsField, string>>
 
 export type SettingsResult = { ok: true; settings: HouseholdSettings } | { ok: false; errors: SettingsErrors }

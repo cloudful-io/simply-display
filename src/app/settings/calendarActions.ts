@@ -1,7 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
-import { connectCalendarParams, signIn } from '@/auth'
+import { connectParams, signIn } from '@/auth'
 import { chosenCalendarIds } from '@/lib/calendarChoice'
 import { saveCalendarChoice } from '@/lib/calendarSettings'
 import { getDb } from '@/lib/db/client'
@@ -23,7 +23,7 @@ export async function connectCalendars() {
   if (!householdId) redirect('/signin')
   const owner = await getOwner(await getDb(), householdId)
   if (!owner) redirect('/account')
-  await signIn('google', { redirectTo: '/settings#calendars' }, connectCalendarParams(owner.email))
+  await signIn('google', { redirectTo: '/settings#calendars' }, connectParams('calendar', owner.email))
 }
 
 export async function saveCalendars(_previous: CalendarSaveState, data: FormData): Promise<CalendarSaveState> {

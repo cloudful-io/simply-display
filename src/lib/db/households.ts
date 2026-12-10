@@ -291,3 +291,25 @@ export async function addPhoto(db: Db, householdId: HouseholdId, photo: PhotoInp
   )
   return toPhoto(rows[0])
 }
+
+/** One of the household's photos; null when the id isn't this household's (or doesn't exist). */
+export async function getPhoto(db: Db, householdId: HouseholdId, photoId: string): Promise<Photo | null> {
+  if (!isUuid(photoId)) return null
+  const { rows } = await db.query<PhotoRow>(`SELECT ${PHOTO_COLUMNS} FROM photos WHERE household_id = $1 AND id = $2`, [
+    householdId,
+    photoId,
+  ])
+  return rows[0] ? toPhoto(rows[0]) : null
+}
+
+/**
+ * Removes the household's photos other than those picked as `keepMediaIds` (all of them when it's
+ * empty). Returns the removed photos' storage keys, so their copies can be deleted.
+ */
+export async function removePhotosExcept(db: Db, householdId: HouseholdId, keepMediaIds: string[]): Promise<string[]> {
+  const { rows } = await db.query<{ storage_key: string }>(
+    'DELETE FROM photos WHERE household_id = $1 AND NOT (picker_media_id = ANY($2::text[])) RETURNING storage_key',
+    [householdId, keepMediaIds],
+  )
+  return rows.map((r) => r.storage_key)
+}

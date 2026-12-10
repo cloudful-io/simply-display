@@ -80,8 +80,8 @@ async function apiGet<T>(path: string, params: Record<string, string>, accessTok
   throw new Error(`Google Calendar request failed with status ${res.status}${reason ? ` (${reason})` : ''}`)
 }
 
-/** The access token was refused: get a new one and try once more. */
-class ApiUnauthorized extends Error {
+/** The access token was refused: `withAccessToken` gets a new one and tries once more. Thrown by any Google API client here. */
+export class ApiUnauthorized extends Error {
   constructor() {
     super('Google refused the access token')
   }

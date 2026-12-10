@@ -2,7 +2,8 @@
  * Owner sign-in with Google (household mode only). Sessions are encrypted JWT cookies holding the
  * owner's household id; the first sign-in creates the household. Sign-in asks Google for `openid`
  * and `email` only. Calendar access is asked for separately, when the owner connects calendars in
- * settings (`connectCalendarParams`); that sign-in returns a refresh token, which is stored encrypted.
+ * settings, and photo access when they connect Google Photos (`connectParams`). Those sign-ins return a
+ * refresh token, which is stored encrypted.
  */
 import NextAuth from 'next-auth'
 import Google from 'next-auth/providers/google'
@@ -10,7 +11,7 @@ import { encryptSecret } from '@/lib/crypto'
 import { getDb } from '@/lib/db/client'
 import { signInOwner } from '@/lib/db/entry'
 import { saveGoogleGrant } from '@/lib/db/households'
-import { CALENDAR_SCOPES, hasCalendarScopes } from '@/lib/googleScopes'
+import { FEATURE_SCOPES, hasCalendarScopes, hasPhotosScopes, type GoogleFeature } from '@/lib/googleScopes'
 
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60
 
@@ -22,12 +23,13 @@ declare module 'next-auth/jwt' {
 }
 
 /**
- * Authorization parameters for connecting calendars: read-only calendar access, offline so Google
- * returns a refresh token, and the consent screen every time so it returns one again on reconnecting.
+ * Authorization parameters for connecting calendars or photos: that feature's read-only scopes, added
+ * to those granted before (`include_granted_scopes`), offline so Google returns a refresh token, and
+ * the consent screen every time so it returns one again on reconnecting.
  */
-export function connectCalendarParams(email: string): Record<string, string> {
+export function connectParams(feature: GoogleFeature, email: string): Record<string, string> {
   return {
-    scope: ['openid', 'email', ...CALENDAR_SCOPES].join(' '),
+    scope: ['openid', 'email', ...FEATURE_SCOPES[feature]].join(' '),
     access_type: 'offline',
     prompt: 'consent',
     include_granted_scopes: 'true',
@@ -58,9 +60,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
         token.householdId = owner.householdId
         token.ownerId = owner.ownerId
         token.email = owner.email
-        // Connecting calendars: keep the refresh token (encrypted). A plain sign-in has none and leaves the grant alone.
+        // Connecting calendars or photos: keep the refresh token (encrypted). Its scopes include what was
+        // granted before. A plain sign-in has no refresh token and leaves the grant alone.
         const scopes = account.scope?.split(' ') ?? []
-        if (account.refresh_token && hasCalendarScopes(scopes)) {
+        if (account.refresh_token && (hasCalendarScopes(scopes) || hasPhotosScopes(scopes))) {
           await saveGoogleGrant(await getDb(), owner.householdId, { encryptedRefreshToken: encryptSecret(account.refresh_token), scopes })
         }
       }

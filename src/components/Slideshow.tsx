@@ -16,6 +16,7 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 function sizedUrl(photo: Photo): string {
+  if (photo.sized) return photo.url
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
   const w = Math.min(Math.round(window.innerWidth * dpr), 2560)
   const h = Math.min(Math.round(window.innerHeight * dpr), 2560)
@@ -69,7 +70,7 @@ export default function Slideshow({ slideSeconds }: { slideSeconds: number }) {
     <section className="slideshow" aria-label="Photo slideshow">
       {layers.map((layer) => (
         <div key={layer.key} className="slide">
-          {/* eslint-disable-next-line @next/next/no-img-element -- remote, pre-sized Google Photos URLs */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized Google Photos URLs or the household's own copies */}
           <img className="slide-backdrop" src={layer.url} alt="" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="slide-photo" src={layer.url} alt="" />
