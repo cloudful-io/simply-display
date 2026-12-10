@@ -6,9 +6,8 @@ export const metadata: Metadata = {
   description: 'The terms for using Simply Display.',
 }
 
-const LAST_UPDATED = 'December 7, 2026'
-// TODO(#18): replace with the real address once the product domain is chosen.
-const CONTACT_EMAIL = 'privacy@<domain-to-be-decided>'
+const LAST_UPDATED = 'December 9, 2026'
+const CONTACT_EMAIL = 'support@cloudful.io'
 
 export default function TermsPage() {
   return (

@@ -7,8 +7,7 @@ export const metadata: Metadata = {
 }
 
 const LAST_UPDATED = 'December 9, 2026'
-// TODO(#18): replace with the real address once the product domain is chosen.
-const CONTACT_EMAIL = 'privacy@<domain-to-be-decided>'
+const CONTACT_EMAIL = 'support@cloudful.io'
 
 export default function PrivacyPage() {
   return (

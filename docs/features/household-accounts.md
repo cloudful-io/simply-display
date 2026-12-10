@@ -88,7 +88,7 @@ States the tablet shows:
 
 | State | What the tablet shows |
 | --- | --- |
-| Waiting | The code, the QR code, and "Open <site>/pair on your phone" (the product domain is still to be chosen) |
+| Waiting | The code, the QR code, and "Open display.cloudful.io/pair/approve on your phone" (the site's own address) |
 | Code expired | A new code is shown automatically |
 | Approved | Switches to the slideshow |
 | Revoked later | Returns to the pairing screen with a new code |
@@ -205,10 +205,11 @@ Decided 2026-12-06 (issue #17).
 | Copy photos or reference Picker items? | Copy. Store screen-sized copies of picked photos; also allow an optional shared-album link. | Picker links expire after about an hour, so an always-on slideshow needs its own copies. The shared-album link keeps today's self-updating album for owners who want it, accepting that it's unofficial. |
 | Product name? | Simply Display. | Already in use; no reason to change. |
 | Keep iCal support? | Yes, as an extra source next to the Google Calendar API, with addresses stored encrypted. | Lets households show Apple iCloud and Outlook calendars, reusing today's parser. |
+| Product domain? | `display.cloudful.io`, a subdomain of the owner's `cloudful.io` (decided in #18). | Google verification needs a domain the app's owner controls and can verify in Search Console; a shared address like `*.vercel.app` can't be. |
 
 ## Open questions
 
-- [ ] Domain for the product. Needed before the Google sign-in screen can be finalised and verified (#18) and before launch. Testing can use the current Vercel address meanwhile.
+- [x] Domain for the product: `display.cloudful.io` (see [Decisions](#decisions)).
 
 ## Related documents
 
