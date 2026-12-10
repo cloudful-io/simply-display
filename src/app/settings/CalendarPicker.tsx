@@ -5,6 +5,9 @@ import { MAX_CALENDARS } from '@/lib/calendarChoice'
 import type { GoogleCalendarChoice } from '@/lib/googleCalendar'
 import { connectCalendars, saveCalendars, type CalendarSaveState } from './calendarActions'
 
+/** With more calendars than this, a filter box helps find the one to tick. */
+const FILTER_FROM = 8
+
 interface Row extends GoogleCalendarChoice {
   on: boolean
 }
@@ -18,6 +21,11 @@ export default function CalendarPicker({ choices, chosen }: { choices: GoogleCal
   const [rows, setRows] = useState<Row[]>(() => choices.map((c) => ({ ...c, on: chosen.includes(c.id) })))
   const [state, action, pending] = useActionState<CalendarSaveState, FormData>(saveCalendars, { message: '', saved: false })
   const count = rows.filter((r) => r.on).length
+  const [filter, setFilter] = useState('')
+  const query = filter.trim().toLowerCase()
+  // Chosen calendars always show; the filter narrows the rest.
+  const shown = (r: Row) => r.on || !query || r.name.toLowerCase().includes(query)
+  const hiddenCount = rows.filter((r) => !shown(r)).length
 
   const toggle = (id: string) =>
     setRows((rs) => {
@@ -38,9 +46,27 @@ export default function CalendarPicker({ choices, chosen }: { choices: GoogleCal
 
   return (
     <form action={action}>
+      <p className="settings-help">
+        Tick up to {MAX_CALENDARS} calendars to show; {count} chosen. They appear in the legend in this order, which also sets their
+        colours.
+      </p>
+      {rows.length > FILTER_FROM ? (
+        <input
+          type="search"
+          className="settings-filter"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Find a calendar"
+          aria-label="Find a calendar"
+        />
+      ) : null}
       <ul className="settings-calendars" aria-label="Your Google calendars">
         {rows.map((r, i) => (
-          <li key={r.id} className={r.on ? 'is-on' : undefined}>
+          <li
+            key={r.id}
+            className={[r.on ? 'is-on' : '', !r.on && i === count && count > 0 ? 'is-first-other' : ''].join(' ').trim() || undefined}
+            hidden={!shown(r)}
+          >
             <label>
               <input
                 type="checkbox"
@@ -74,9 +100,11 @@ export default function CalendarPicker({ choices, chosen }: { choices: GoogleCal
           </li>
         ))}
       </ul>
-      <p className="settings-help">
-        {count} of at most {MAX_CALENDARS} chosen. They appear in the legend in this order, which also sets their colours.
-      </p>
+      {hiddenCount ? (
+        <p className="settings-help">
+          {hiddenCount} other calendar{hiddenCount === 1 ? '' : 's'} hidden by the filter.
+        </p>
+      ) : null}
       <div className="settings-actions">
         <button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save calendars'}

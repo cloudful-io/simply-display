@@ -312,13 +312,32 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 /* ---------- Calendar picker (settings) ---------- */
 
 .settings-section { border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px 18px; margin: 0 0 18px; display: flex; flex-direction: column; gap: 12px; }
+.settings-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 18px; overflow-x: auto; }
+.settings .settings-tabs button { min-width: 0; background: transparent; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 12px 16px; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.settings .settings-tabs button[aria-selected='true'] { color: var(--text); border-bottom-color: var(--text); }
+.settings .settings-tabs button:focus-visible { outline: 2px solid #93c5fd; outline-offset: -2px; }
+.settings-tab-alert { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #f87171; color: #000; font-size: 0.75rem; font-weight: 700; }
+.settings-panel[hidden] { display: none; }
 .settings-section h2 { margin: 0; font-size: 1rem; font-weight: 600; }
 .settings-section form { display: flex; flex-direction: column; gap: 12px; }
 .settings .settings-section form > button { align-self: flex-start; }
 .settings-calendars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.settings-calendars li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 4px 6px 4px 12px; min-height: 52px; }
+.settings-calendars li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 0 4px 0 12px; min-height: 44px; }
+.settings-calendars li[hidden] { display: none; }
+/* A gap between the chosen calendars and the rest. */
+.settings-calendars li.is-first-other { margin-top: 10px; }
 .settings-calendars li.is-on { background: var(--card); }
 .settings .settings-calendars label { flex-direction: row; align-items: center; gap: 12px; color: var(--text); font-size: 1rem; cursor: pointer; }
 .settings .settings-calendars input { width: 22px; height: 22px; padding: 0; flex: none; }
 .settings-order { display: flex; gap: 4px; }
-.settings .settings-order button { min-width: 0; width: 44px; height: 44px; padding: 0; background: transparent; color: var(--text); }
+.settings .settings-order button { min-width: 0; width: 40px; height: 40px; padding: 0; background: transparent; color: var(--text); border-color: transparent; }
+.settings .settings-filter { max-width: 320px; padding: 10px 12px; }
+.settings-photos { display: flex; flex-direction: column; gap: 12px; }
+.settings-photos form > button { align-self: flex-start; }
+.settings-photos-progress { display: flex; align-items: center; gap: 8px; margin: 0; }
+.settings-photos progress { width: 100%; max-width: 360px; height: 8px; accent-color: currentColor; }
+.settings-spinner { width: 14px; height: 14px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: settings-spin 0.8s linear infinite; }
+@keyframes settings-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .settings-spinner { animation-duration: 2.4s; } }
+.settings-photo-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 96px)); gap: 6px; }
+.settings-photo-grid img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: rgba(127, 127, 127, 0.15); }

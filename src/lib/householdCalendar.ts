@@ -10,12 +10,17 @@ import type { FamilyMember } from './family'
 import { cachedEvents, GoogleAccessError, hasCalendarScopes, mapGoogleEvent, type HouseholdGoogle } from './googleCalendar'
 
 /**
- * The owner's Google access, ready to use, or null if they haven't granted calendar access.
- * The refresh token is only decrypted when a new access token is needed.
+ * The owner's Google access, ready to use, or null if they haven't granted the access `granted` checks
+ * for (calendar access by default). The refresh token is only decrypted when a new access token is needed.
  */
-export async function householdGoogle(db: Db, householdId: HouseholdId, env: NodeJS.ProcessEnv = process.env): Promise<HouseholdGoogle | null> {
+export async function householdGoogle(
+  db: Db,
+  householdId: HouseholdId,
+  env: NodeJS.ProcessEnv = process.env,
+  granted: (scopes: readonly string[]) => boolean = hasCalendarScopes,
+): Promise<HouseholdGoogle | null> {
   const grant = await getGoogleGrant(db, householdId)
-  if (!grant || !hasCalendarScopes(grant.scopes)) return null
+  if (!grant || !granted(grant.scopes)) return null
   return {
     grantKey: `${householdId}\n${grant.updatedAt.getTime()}`,
     refreshToken: () => decryptSecret(grant.encryptedRefreshToken, env),

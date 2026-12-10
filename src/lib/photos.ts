@@ -1,8 +1,12 @@
 export interface Photo {
-  /** Base googleusercontent URL; append `=w{width}-h{height}` to get a sized image. */
+  /**
+   * Shared album: a base googleusercontent URL; append `=w{width}-h{height}` to get a sized image.
+   * Household mode: the app's own copy (`/api/photos/<id>`), already sized for a screen (`sized`).
+   */
   url: string
   width: number
   height: number
+  sized?: boolean
 }
 
 // Shared-album pages embed each item as ["AF1Qip…",["https://lh3.googleusercontent.com/pw/…",width,height,…

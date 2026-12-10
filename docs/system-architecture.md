@@ -11,7 +11,9 @@ A single Next.js application, hosted on Vercel and deployed from GitHub. It has 
 | Actor or system | Relationship to this system |
 | --- | --- |
 | Tablet browser | Shows the display; holds the auth cookie; provides location and time zone |
-| Google Photos shared album page | Server fetches it to list photo URLs; the browser loads the images from `lh3.googleusercontent.com` |
+| Google Photos shared album page | Single-household mode: server fetches it to list photo URLs; the browser loads the images from `lh3.googleusercontent.com` |
+| Google Photos Picker API (`photospicker.googleapis.com`) | Household mode: the owner picks photos in Google's Picker; the server reads the picked items and downloads each once, sized by Google |
+| Vercel Blob (private store) | Household mode: the screen-sized copies of picked photos, encrypted, one folder per household; read only by the server |
 | Google Calendar secret ICS feeds | Single-household mode: server fetches and expands them on every calendar request |
 | Google Calendar API (`www.googleapis.com/calendar/v3`) | Household mode: server lists the owner's calendars and fetches events with their read-only grant, cached a minute per household |
 | Google OAuth (`accounts.google.com`, `oauth2.googleapis.com`) | Household mode: owner sign-in, the calendar grant, and refreshing access tokens |
@@ -25,6 +27,8 @@ A single Next.js application, hosted on Vercel and deployed from GitHub. It has 
 flowchart LR
   T[Tablet browser] -->|/api/photos, /api/calendar, /api/login| S[Next.js server]
   S --> GP[Google Photos share page]
+  S --> PP[Google Photos Picker API, household mode]
+  S --> VB[Vercel Blob, encrypted photo copies]
   S --> GC[Google Calendar ICS feeds]
   S --> GCA[Google Calendar API, household mode]
   T --> OM[Open-Meteo forecast + geocoding]
@@ -42,7 +46,7 @@ flowchart LR
 | `src/auth.ts` | Auth.js v5 configuration: Google provider (`openid email`), encrypted JWT sessions (30 days) holding the household id, which the first sign-in creates | Auth.js |
 | `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session); 404 in single-household mode | Auth.js |
 | `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google" (afterwards it returns to `?next=` only if that's the approval page, otherwise `/account`); the owner's household with links to settings, devices and pairing, and a sign-out button. Household mode only (404 otherwise) | Server actions |
-| `src/app/settings/` | The household's **Calendars** (connect Google Calendar, or reconnect it; tick up to 6 of the owner's calendars and put them in order) and display settings: members and nicknames, units, fallback location, timing. Settings validate like the environment variables, but report problems instead of skipping them; other stored settings are kept. Household mode only (404 otherwise) | Server actions `connectCalendars`, `saveCalendars`, `saveSettings` |
+| `src/app/settings/` | The household's settings, in three tabs (the hash names the tab: `#calendars`, `#photos`, `#weather`). **Calendars**: connect Google Calendar, or reconnect it; tick up to 6 of the owner's calendars and put them in order (with a filter when there are many); family members and nicknames. **Photos**: connect Google Photos, pick or replace photos, thumbnails of the copies; slideshow timing. **Weather**: units and fallback location. Members, weather and timing each save on their own, keeping the other parts as saved. Settings validate like the environment variables, but report problems instead of skipping them; other stored settings are kept. Household mode only (404 otherwise) | Server actions `connectCalendars`, `saveCalendars`, `connectPhotos`, `startPicking`, `importPicked`, `saveSettings` |
 | `src/app/pair/` | The unpaired tablet's screen: a pairing code, a QR code for the approval page, and a fresh code when it expires. Checks every 3 seconds whether the code was approved, then opens the display. Household mode only (404 otherwise) | `/api/pair/start`, `/api/pair/status` |
 | `src/app/pair/approve/` | The owner approves a tablet's code (typed, or filled in from the QR code's `?code=`) and names it. A wrong, expired or used code says "That code didn't match". Signed-out owners sign in first and come back with the code. Household mode only (404 otherwise) | Server action `approveTablet` |
 | `src/app/devices/` | The household's tablets that haven't been removed: name, paired date and last seen (in the owner's time zone), with **Rename** and **Remove** (which revokes the device). Household mode only (404 otherwise) | Server actions `renameTablet`, `removeTablet` |
@@ -51,7 +55,8 @@ flowchart LR
 | `src/app/login/page.tsx` | Token form | `POST /api/login` |
 | `src/app/privacy/page.tsx`, `src/app/terms/page.tsx` | Static privacy policy and terms (drafts pending legal review), public in every auth mode | None |
 | `src/app/api/login` | Checks `ACCESS_TOKEN`, sets the cookie (400 days); 503 when the token isn't set up | `POST` form `token` → 303 to `/` or `/login?error=1` |
-| `src/app/api/photos` | Lists album photos, cached 1 h in server memory | `GET` → `{ photos: Photo[] }` |
+| `src/app/api/photos` | Single-household mode: lists album photos, cached 1 h in server memory. Household mode: lists the household's picked photos (an empty list when none are picked) | `GET` → `{ photos: Photo[] }` |
+| `src/app/api/photos/[id]` | Household mode: reads one of the household's photo copies from private Blob storage and decrypts it. 404 for another household's photo; cached by the browser for a year (a copy never changes) | `GET` → image |
 | `src/app/api/calendar` | Builds three days and tags events with family members. Single-household mode: fetches every ICS feed in `GOOGLE_CALENDAR_ICS_URLS`. Household mode: the household's chosen Google calendars through the Calendar API, with members from its settings; `notice: "no-calendars"` when none are chosen | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads, or when Google no longer accepts the owner's grant (the owner's response adds `reconnect: true`; a tablet's doesn't) |
 | `src/app/page.tsx` | Reads non-secret settings (environment variables, or the household's settings in household mode) and renders the display | `ClientConfig` |
 | `next.config.ts` | Security headers on every response (see Security and privacy); hides `X-Powered-By` | HTTP headers |
@@ -61,7 +66,7 @@ flowchart LR
 | Component | Responsibility |
 | --- | --- |
 | `Display` | Switches between slideshow and dashboard; idle timer; wake lock; the "session" counter and waking-tap guard (see flows) |
-| `Slideshow` | Shuffled cross-fading photos sized to the screen, clock overlay |
+| `Slideshow` | Shuffled cross-fading photos sized to the screen (album photos are requested at the screen's size; household copies are already sized), clock overlay; with no photos, just the clock |
 | `Dashboard` | Clock, weather card, calendar, photos hint icon; a tap on the background (outside cards, calendar column, controls and pop-ups) returns to photos |
 | `Weather` | Location, town name, forecast polling, ad hoc city; opens `CitySearch` and `HourlyDetail` |
 | `CitySearch` | Debounced (300 ms, 2+ characters) city search, 8 results |
@@ -78,13 +83,17 @@ flowchart LR
 | --- | --- |
 | `auth.ts` | Token digest, constant-time comparison, auth mode (open / locked / misconfigured, including the minimum token length), exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest) |
 | `config.ts` | Environment settings: client config (including family members), calendar URLs, family members with nicknames |
-| `photos.ts` | Album page parsing, link validation, cache, 10-second request timeout |
+| `photos.ts` | Album page parsing, link validation, cache, 10-second request timeout; the `Photo` shape |
+| `googlePhotos.ts` | The Google Photos Picker API: sessions (limited to the room left), picked items (photos only, sized to fit 2560 px), downloading a sized copy with the access token (images only, at most 15 MB) |
+| `householdPhotos.ts` | Importing a pick in steps of 6 photos (adding, or replacing and removing what wasn't picked again, with their copies), skipping photos that fail to copy, at most 300 photos; listing copies for the slideshow |
+| `photoStore.ts` | Private Vercel Blob storage for copies, keys `households/<id>/<random>`. `encryptedStore` encrypts each copy (and its content type) with `ENCRYPTION_KEY`, bound to its key, before upload; an in-memory store for tests |
+| `photoSettings.ts`, `photoChoice.ts` | The settings page's Photos section: what's missing to set it up, whether Photos is connected, how many photos there are; `MAX_PHOTOS` |
 | `calendar.ts` | Fetching feeds independently (10-second timeout each), ICS expansion, event details and reminders, HTML-to-text for notes, member tagging, `MAX_DAY_OFFSET`; `buildViewFromEvents` sorts any source's events into days |
 | `googleCalendar.ts` | The Google Calendar API: refreshing access tokens, the owner's calendar list, events with repeats expanded by Google (all pages), mapping them to `CalendarEvent`, and the caches (access tokens 50 minutes; each calendar's events for about a minute, fetched once for the whole 90-day range so every page and tablet shares it). A refused grant or a missing scope is a `GoogleAccessError` |
 | `householdCalendar.ts` | A household's view: its chosen Google calendars in order, through its grant. One failing calendar is marked "didn't load"; a refused grant fails the whole request |
 | `calendarSettings.ts`, `calendarChoice.ts` | The settings page's Calendars section: connection state, the owner's calendars (chosen first, in order), saving a choice (at most 6, only the owner's own calendars, names taken from Google) |
 | `googleScopes.ts` | The read-only calendar scopes asked for when connecting calendars |
-| `crypto.ts` | AES-256-GCM encryption of stored Google refresh tokens with `ENCRYPTION_KEY`; a version byte leaves room for key rotation (#29) |
+| `crypto.ts` | AES-256-GCM encryption with `ENCRYPTION_KEY`: Google refresh tokens, and photo copies bound to their storage key (so a copy moved elsewhere won't decrypt); a version byte leaves room for key rotation (#29) |
 | `eventFormat.ts` | Event date/time ranges, reminders and guest summaries for display |
 | `family.ts` | `FAMILY_MEMBERS` parsing, badge labels, and finding `@Name` tags in event notes |
 | `weather.ts` | Forecast request and parsing, weather codes, compass points, place names, city search |
@@ -112,7 +121,7 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `ACCESS_TOKEN` | In production | Shared secret entered once per device on `/login`; at least 24 characters |
-| `GOOGLE_PHOTOS_ALBUM_URL` | Yes | Google Photos shared-album link |
+| `GOOGLE_PHOTOS_ALBUM_URL` | Single-household mode | Google Photos shared-album link |
 | `GOOGLE_CALENDAR_ICS_URLS` | Yes | One or more secret iCal addresses, comma-separated; order sets calendar colours |
 | `FAMILY_MEMBERS` | No (*Settings page*) | Members for `@Name` tags, e.g. `Mia,Leo,Dad=Will\|Daddy`; one word per name, nicknames after `=` separated by `\|`; at most 12 |
 | `TEMPERATURE_UNIT` | No (*Settings page*) | `fahrenheit` (default) or `celsius`; also sets wind and precipitation units |
@@ -122,7 +131,8 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 | `DATABASE_URL` | No | Postgres connection string. Setting it switches on household mode: Google sign-in for owners replaces the shared token. Not set in production until the first household moves over (#31) |
 | `AUTH_SECRET` | In household mode | Encrypts owner session cookies; at least 32 characters (`openssl rand -base64 32`). Without it, or without the Google client settings, household mode answers 503 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | In household mode | Google OAuth web client for owner sign-in and the calendar grant (#18). Production on Vercel and the owner's `.env.local` only. Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://simply-display.vercel.app/api/auth/callback/google`. The Google Cloud project needs the Google Calendar API enabled |
-| `ENCRYPTION_KEY` | To connect calendars (household mode) | Encrypts the owners' Google refresh tokens in the database: 32 random bytes in base64 (`openssl rand -base64 32`). Without it the settings page says calendars can't be connected. Changing it makes stored grants unreadable, so owners would have to reconnect (rotation comes with #29) |
+| `BLOB_READ_WRITE_TOKEN` | To pick photos (household mode) | Token of a **private** Vercel Blob store, where copies of picked photos are kept. Vercel sets it when a Blob store is connected to the project; copy it to `.env.local` to pick photos locally. The Google Cloud project also needs the Google Photos Picker API enabled |
+| `ENCRYPTION_KEY` | To connect calendars (household mode) | Encrypts the owners' Google refresh tokens in the database: 32 random bytes in base64 (`openssl rand -base64 32`). Without it the settings page says calendars can't be connected. Changing it makes stored grants and photo copies unreadable, so owners would have to reconnect and pick again (rotation comes with #29). Also needed to pick photos |
 
 ## Deployment
 
@@ -209,6 +219,33 @@ sequenceDiagram
 - The proxy removes any `x-simply-household` header the browser sends, then sets it from the session. Pages and routes read it with `currentHouseholdId()` and pass it to the household-scoped helpers.
 - Sign-out clears the cookie. Sessions aren't stored on the server, so a copied cookie works until it expires.
 
+### Picking photos (household mode)
+
+```mermaid
+sequenceDiagram
+  participant O as Owner's settings page
+  participant S as Server
+  participant G as Google Photos Picker
+  participant B as Vercel Blob
+  O->>S: Add photos / Replace photos
+  S->>G: Create a session (at most the room left)
+  O->>G: Picker opens in a new tab; owner picks, then Done
+  loop Every few seconds, then step by step
+    O->>S: importPicked(session)
+    S->>G: Session done? List picked items
+    S->>G: Download up to 6 photos (=w2560-h2560)
+    S->>B: Encrypt each, store privately under households/<id>/
+  end
+  S->>G: Delete the session
+  Note over O,S: Tablets get /api/photos/<id> from the server
+```
+
+- **Connect Google Photos** asks for `photospicker.mediaitems.readonly` the same way calendars are connected, added to what was granted before, so one refresh token covers both. The Picker only ever gives access to the photos the owner picks.
+- Picker links stop working after about an hour, so each picked photo is copied once, at most 2560 px on its longer side, into a private Blob store, encrypted first with `ENCRYPTION_KEY` (AES-256-GCM, bound to the copy's storage key), so the store holds only ciphertext: neither the Blob token nor the Vercel dashboard shows a photo. Tablets read the copies through `/api/photos/<id>`, which decrypts them, behind the gate, so the content policy needs no new host (`img-src 'self'`).
+- **Add photos** keeps what's there and copies only new picks; **Replace photos** keeps photos picked again and removes the rest, with their copies, once the new pick is copied. A household has at most 300 photos.
+- Changes made later in Google Photos don't reach the display; picking again does. Tablets re-read the list hourly, or on reload.
+- Copies stay with the household until replaced. Deleting a household's copies with the household comes with #29.
+
 ### Connecting calendars (household mode)
 
 - Sign-in asks only for `openid email`. On the settings page, **Connect Google Calendar** signs the owner in again through Auth.js with the read-only scopes `calendar.calendarlist.readonly` and `calendar.events.readonly`, `access_type=offline` and `prompt=consent`, so Google returns a refresh token. It uses the same redirect URL as sign-in.
@@ -289,6 +326,7 @@ sequenceDiagram
 
   The IP address is the first `x-forwarded-for` entry, which Vercel sets; it's used only for these counts.
 - Household mode: paired tablets send their own device token (32 random bytes, stored only as a SHA-256 hash, rotated after 30 days), which opens only the display and its APIs; removing a tablet revokes its token.
+- Household mode: picked photos are kept encrypted (AES-256-GCM, `ENCRYPTION_KEY`) in a private Blob store and served only through `/api/photos/<id>`, which checks the photo belongs to the requesting household. Photo access is the Picker scope only: the app never sees the rest of the library.
 - Household mode: Google refresh tokens are encrypted (AES-256-GCM) with `ENCRYPTION_KEY`, which is kept outside the database. Calendar access is read-only, and asked for only when the owner connects calendars. The proxy says whether a request came from the owner or a tablet (`x-simply-viewer`), so only the owner is told to reconnect Google.
 - Household mode: owners sign in with Google (`openid email` only, verified emails only). Their session is an encrypted cookie, and the proxy, not the browser, decides which household a request is for. Household data is only read through helpers scoped to that household.
 - Pairing codes and the tablet's nonce are stored only as hashes. A code is bound to the nonce cookie of the tablet that asked for it, so only that tablet learns whether it was approved.
@@ -346,7 +384,7 @@ sequenceDiagram
 
 ### Constraints
 
-- The Google Photos share page format is unofficial and may change; only about the first 300 photos load.
+- Single-household mode: the Google Photos share page format is unofficial and may change; only about the first 300 photos load. Household mode uses the official Picker instead, but picked photos don't follow later changes to an album.
 - The photo cache lives in server memory, so each serverless instance fetches the album separately.
 
 ### Open questions

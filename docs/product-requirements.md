@@ -34,6 +34,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] Shows photos from one Google Photos album shared by link (`GOOGLE_PHOTOS_ALBUM_URL`), shuffled, with a cross-fade every `SLIDE_SECONDS` (default 15).
   - [x] Shows the time and date over the photos.
   - [x] Re-reads the album hourly, so newly added photos appear without a reload.
+  - [x] Household mode: the owner connects Google Photos on the settings page and picks photos in Google's Picker (**Add photos** or **Replace photos**, up to 300). The display keeps its own copies, encrypted in private storage, so they still load after the Picker's links expire; later changes in Google Photos need another pick. With no photos picked, the slideshow shows the clock on a plain background.
 
 ### PR-2: Dashboard on interaction
 - **Priority:** Must
