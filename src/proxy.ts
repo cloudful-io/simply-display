@@ -53,5 +53,6 @@ async function household(request: NextRequest): Promise<{ decision: GateDecision
 
 export const config = {
   // Every request except Next.js build assets; public pages are listed exactly in src/lib/gate.ts and src/lib/auth.ts.
-  matcher: ['/((?!_next/static/|_next/image).*)'],
+  // _vercel/: Vercel's own paths (Web Analytics' script and endpoint), answered by Vercel, not the app.
+  matcher: ['/((?!_next/static/|_next/image|_vercel/).*)'],
 }

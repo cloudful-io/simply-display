@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import PageViews from '@/components/PageViews'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -18,7 +19,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        {process.env.NODE_ENV === 'production' ? <PageViews /> : null}
+      </body>
     </html>
   )
 }

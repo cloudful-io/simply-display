@@ -39,6 +39,7 @@ The app runs without a database. Household mode, which is still being built, use
 - To try calendars in household mode, also set `ENCRYPTION_KEY` (`openssl rand -base64 32`), make sure the Google Cloud project has the Google Calendar API enabled, then use **Connect Google Calendar** on http://localhost:3000/settings.
 - To try photos in household mode, also create a **private** Blob store in the Vercel project, put its `BLOB_READ_WRITE_TOKEN` in `.env.local`, enable the Google Photos Picker API in the Google Cloud project, then use **Connect Google Photos** on the settings page. Photos picked locally are stored in that Blob store.
 - To rotate `ENCRYPTION_KEY`, set the new key as `ENCRYPTION_KEY` and the old one as `ENCRYPTION_KEY_PREVIOUS`, then run `npm run rotate-key` (it also reads `.env.local`). Remove `ENCRYPTION_KEY_PREVIOUS` once it reports no failures. See the architecture doc's *Rotating the encryption key*.
+- Monitoring: production server errors are JSON lines in the Vercel project's runtime logs (search `request_error`); page views are in its Analytics tab, which must be enabled once per project. Neither runs in `npm run dev`.
 - Schema changes go in a new numbered file (`0002_….sql`). Never edit a migration that has been applied: the runner refuses a changed file.
 - Household data goes through `src/lib/db/households.ts`, whose helpers all take a household id. Only `src/lib/db/entry.ts` looks things up before a household is known.
 

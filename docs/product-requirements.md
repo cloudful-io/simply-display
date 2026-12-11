@@ -89,6 +89,8 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] Runs on Vercel. Every merge to `main` on GitHub deploys to production automatically.
   - [x] Each pull request gets a preview build, which only signed-in Vercel team members can open. Secrets are set for Production only.
   - [x] Settings are environment variables (see the configuration table in `docs/system-architecture.md`). Changing one takes effect on the next deploy.
+  - [x] Server errors are logged as structured lines in Vercel's logs, and page views are counted by Vercel Web Analytics without cookies, never with query strings (#30).
+  - [ ] Google approves the app's OAuth permissions, and a beta of about 5 households runs for 2 weeks with no open blocking bugs (#30).
 
 ## Quality requirements
 
