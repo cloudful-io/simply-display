@@ -1,5 +1,5 @@
 /**
- * A household's calendar view (household mode): its picked Google calendars, fetched through the
+ * A household's calendar view: its picked Google calendars, fetched through the
  * owner's Google grant, in the order the owner chose.
  */
 import { buildViewFromEvents, type CalendarEvent, type CalendarView, type LoadedCalendar } from './calendar'
@@ -40,14 +40,13 @@ export async function householdCalendarView(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<CalendarView> {
   const { now, timeZone, dayCount, offset, family, fetchImpl } = input
-  // iCal addresses per household aren't offered yet; only Google calendars are shown.
-  const calendars = (await listCalendars(db, householdId)).filter((c) => c.source === 'google' && c.googleCalendarId)
+  const calendars = await listCalendars(db, householdId)
   if (calendars.length === 0) return { ...buildViewFromEvents([], now, timeZone, dayCount, offset), notice: 'no-calendars' }
 
   const google = await householdGoogle(db, householdId, env)
   if (!google) throw new GoogleAccessError('Calendar access has not been granted')
 
-  const results = await Promise.allSettled(calendars.map((c) => cachedEvents(google, c.googleCalendarId!, now, fetchImpl)))
+  const results = await Promise.allSettled(calendars.map((c) => cachedEvents(google, c.googleCalendarId, now, fetchImpl)))
   const accessError = results.find((r) => r.status === 'rejected' && r.reason instanceof GoogleAccessError)
   if (accessError) throw (accessError as PromiseRejectedResult).reason
 

@@ -346,7 +346,7 @@ describe('the settings page Photos section', () => {
   })
 })
 
-describe('the photo routes in household mode', () => {
+describe('the photo routes', () => {
   it("lists the household's copies and serves each only to its own household", async () => {
     vi.stubEnv('DATABASE_URL', 'postgres://unused/db')
     const h = await aHousehold()
@@ -360,7 +360,7 @@ describe('the photo routes in household mode', () => {
     const list = await (await photosGet()).json()
     expect(list).toEqual({ photos: await slideshowPhotos(db, h) })
     const [photo] = list.photos
-    expect(photo).toMatchObject({ width: 2560, height: 1920, sized: true })
+    expect(photo).toMatchObject({ width: 2560, height: 1920 })
     const id = photo.url.split('/').pop()
 
     const get = (photoId: string) => photoGet(new NextRequest(`https://display.test/api/photos/${photoId}`), { params: Promise.resolve({ id: photoId }) })

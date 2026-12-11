@@ -1,8 +1,7 @@
 import { encode } from 'next-auth/jwt'
 import { NextRequest } from 'next/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { tokenDigest } from '@/lib/auth'
-import { householdConfigProblem, householdGate, HOUSEHOLD_HEADER, singleHouseholdGate, VIEWER_HEADER } from '@/lib/gate'
+import { householdConfigProblem, householdGate, HOUSEHOLD_HEADER, VIEWER_HEADER } from '@/lib/gate'
 import { ownerHouseholdId, respond } from '@/lib/gateResponse'
 import { proxy } from '@/proxy'
 
@@ -10,29 +9,7 @@ const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessE
 const HOUSEHOLD = '0b6f6f2e-4a77-4c1e-9f6a-2d1f3b5c7e90'
 const OTHER_HOUSEHOLD = '7c9e6679-7425-40de-944b-e07fc1f90ae7'
 const SECRET = 'a'.repeat(48)
-const TOKEN = 'b'.repeat(48)
 const SIGN_IN_PATHS = ['/signin', '/api/auth/session', '/api/auth/callback/google', '/api/auth/signin/google', '/api/auth/signout']
-
-describe('single-household gate', () => {
-  it('has no owner sign-in at all', () => {
-    for (const authMode of ['open', 'locked', 'misconfigured'] as const) {
-      for (const pathname of [...SIGN_IN_PATHS, '/account']) {
-        expect(singleHouseholdGate({ pathname, authMode, tokenValid: true }), `${authMode} ${pathname}`).toEqual({ action: 'not-found' })
-      }
-    }
-  })
-
-  it('keeps the token login as it was', () => {
-    const locked = (pathname: string, tokenValid: boolean) => singleHouseholdGate({ pathname, authMode: 'locked', tokenValid })
-    expect(locked('/', true)).toEqual({ action: 'allow' })
-    expect(locked('/', false)).toEqual({ action: 'redirect', to: '/login' })
-    expect(locked('/api/calendar', false)).toEqual({ action: 'unauthorized' })
-    for (const pathname of ['/login', '/api/login', '/privacy', '/terms', '/icon.svg']) expect(locked(pathname, false)).toEqual({ action: 'allow' })
-    expect(singleHouseholdGate({ pathname: '/', authMode: 'open', tokenValid: false })).toEqual({ action: 'allow' })
-    expect(singleHouseholdGate({ pathname: '/', authMode: 'misconfigured', tokenValid: false }).action).toBe('unavailable')
-    expect(singleHouseholdGate({ pathname: '/privacy', authMode: 'misconfigured', tokenValid: false })).toEqual({ action: 'allow' })
-  })
-})
 
 describe('household gate', () => {
   const gate = (pathname: string, householdId: string | null = null, configProblem: string | null = null) =>
@@ -69,28 +46,34 @@ describe('household gate', () => {
     expect(gate('/api/pairx')).toEqual({ action: 'unauthorized' })
   })
 
-  it('retires the shared-token login', () => {
-    expect(gate('/login')).toEqual({ action: 'redirect', to: '/signin' })
-    expect(gate('/api/login')).toEqual({ action: 'not-found' })
+  it('sends a tablet still opening the retired token login to the display', () => {
+    expect(gate('/login')).toEqual({ action: 'redirect', to: '/' })
+    expect(gate('/api/login')).toEqual({ action: 'unauthorized' })
   })
 
   it('keeps the legal pages public, even when sign-in is misconfigured', () => {
-    for (const pathname of ['/privacy', '/terms', '/icon.svg', '/manifest.webmanifest']) {
+    for (const pathname of ['/privacy', '/terms', '/icon.svg', '/manifest.webmanifest', '/favicon.ico']) {
       expect(gate(pathname, null, 'missing')).toEqual({ action: 'allow' })
     }
-    expect(gate('/', HOUSEHOLD, 'Household mode needs AUTH_SECRET.')).toEqual({
+    // Matched exactly, so a route can't become public by its name.
+    for (const pathname of ['/privacy/x', '/privacy/', '/terms.json', '/Privacy', '/icon.svgx']) {
+      expect(gate(pathname).action, pathname).toBe('redirect')
+    }
+    expect(gate('/', HOUSEHOLD, 'Simply Display needs AUTH_SECRET.')).toEqual({
       action: 'unavailable',
-      message: 'Household mode needs AUTH_SECRET.',
+      message: 'Simply Display needs AUTH_SECRET.',
     })
     expect(gate('/signin', null, 'missing').action).toBe('unavailable')
   })
 
-  it('names the settings household mode is missing', () => {
+  it('names the settings that are missing', () => {
     expect(householdConfigProblem(env({}))).toBe(
-      'Household mode needs AUTH_SECRET (at least 32 characters), GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.',
+      'Simply Display needs DATABASE_URL, AUTH_SECRET (at least 32 characters), GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.',
     )
-    expect(householdConfigProblem(env({ AUTH_SECRET: 'short', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' }))).toMatch(/AUTH_SECRET/)
-    expect(householdConfigProblem(env({ AUTH_SECRET: SECRET, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' }))).toBeNull()
+    const complete = { DATABASE_URL: 'postgres://localhost/simply', AUTH_SECRET: SECRET, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' }
+    expect(householdConfigProblem(env({ ...complete, AUTH_SECRET: 'short' }))).toMatch(/AUTH_SECRET/)
+    expect(householdConfigProblem(env({ ...complete, DATABASE_URL: '  ' }))).toBe('Simply Display needs DATABASE_URL.')
+    expect(householdConfigProblem(env(complete))).toBeNull()
   })
 })
 
@@ -131,35 +114,33 @@ describe('proxy', () => {
 
   afterEach(() => vi.unstubAllEnvs())
 
-  it('drops a household header sent by the browser', async () => {
-    vi.stubEnv('DATABASE_URL', '')
-    vi.stubEnv('NODE_ENV', 'development')
-    vi.stubEnv('ACCESS_TOKEN', '')
-    const response = await proxy(
-      new NextRequest('http://display.test/', { headers: { [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD, [VIEWER_HEADER]: 'owner' } }),
-    )
-    expect(forwarded(response)[HOUSEHOLD_HEADER]).toBeUndefined()
-    expect(forwarded(response)[VIEWER_HEADER]).toBeUndefined()
-  })
-
-  it('in single-household mode, hides sign-in and keeps the token login', async () => {
-    vi.stubEnv('DATABASE_URL', '')
-    vi.stubEnv('ACCESS_TOKEN', TOKEN)
-    expect((await proxy(new NextRequest('http://display.test/signin'))).status).toBe(404)
-    expect((await proxy(new NextRequest('http://display.test/api/auth/session'))).status).toBe(404)
-    for (const path of ['/pair', '/pair/approve', '/api/pair/start', '/api/pair/status']) {
-      expect((await proxy(new NextRequest(`http://display.test${path}`))).status, path).toBe(404)
-    }
-    expect((await proxy(new NextRequest('http://display.test/'))).headers.get('location')).toBe('http://display.test/login')
-    const signedIn = new NextRequest('http://display.test/', { headers: { cookie: `sd_auth=${await tokenDigest(TOKEN)}` } })
-    expect((await proxy(signedIn)).headers.get('x-middleware-next')).toBe('1')
-  })
-
-  it("in household mode, passes the owner's household on, replacing a spoofed one", async () => {
+  function configured() {
     vi.stubEnv('DATABASE_URL', 'postgres://unused/db')
     vi.stubEnv('AUTH_SECRET', SECRET)
     vi.stubEnv('GOOGLE_CLIENT_ID', 'id')
     vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secret')
+  }
+
+  it('drops a household header sent by the browser', async () => {
+    configured()
+    const response = await proxy(
+      new NextRequest('http://display.test/privacy', { headers: { [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD, [VIEWER_HEADER]: 'owner' } }),
+    )
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+    expect(forwarded(response)[HOUSEHOLD_HEADER]).toBeUndefined()
+    expect(forwarded(response)[VIEWER_HEADER]).toBeUndefined()
+  })
+
+  it('without a database, answers 503 but keeps the legal pages open', async () => {
+    configured()
+    vi.stubEnv('DATABASE_URL', '')
+    const response = await proxy(new NextRequest('http://display.test/'))
+    expect([response.status, await response.text()]).toEqual([503, 'Simply Display needs DATABASE_URL.'])
+    expect((await proxy(new NextRequest('http://display.test/privacy'))).headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it("passes the owner's household on, replacing a spoofed one", async () => {
+    configured()
     const value = await encode({ token: { householdId: HOUSEHOLD }, secret: SECRET, salt: 'authjs.session-token' })
     const request = new NextRequest('http://display.test/', {
       headers: { cookie: `authjs.session-token=${value}`, [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD, [VIEWER_HEADER]: 'device' },

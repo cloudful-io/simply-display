@@ -1,4 +1,4 @@
-/** A family member events can be tagged with, from FAMILY_MEMBERS. */
+/** A family member events can be tagged with, from the household's settings. */
 export interface FamilyMember {
   name: string
   /** Lowercase words that count as this member's tag: the name plus any nicknames. */
@@ -49,7 +49,7 @@ export function memberBadges(members: FamilyMember[]): MemberBadge[] {
 const TAG = /(^|[^\p{L}\p{N}_@.-])@([\p{L}\p{N}_-]+)(['’]s(?![\p{L}\p{N}]))?/gu
 
 /**
- * Find @ tags naming family members in `text`. Returns the members' indexes (in FAMILY_MEMBERS
+ * Find @ tags naming family members in `text`. Returns the members' indexes (in the household's members
  * order) and the text to show: a line holding only tags is removed, and a tag inside a sentence
  * keeps its word without the @ ("Pick up @Mia" → "Pick up Mia"). Unknown tags are left as they are.
  */

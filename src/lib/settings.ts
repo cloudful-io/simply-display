@@ -1,8 +1,6 @@
 /**
- * Household settings (household mode): what `FAMILY_MEMBERS`, `TEMPERATURE_UNIT`, `FALLBACK_*`,
- * `IDLE_SECONDS` and `SLIDE_SECONDS` hold in single-household mode, stored per household and edited
- * on /settings. Validation follows the environment variables' rules, but reports problems instead
- * of skipping them.
+ * Household settings: family members, units, fallback location and timing, stored per household and
+ * edited on /settings. Validation reports a problem per field.
  */
 import type { ClientConfig, TemperatureUnit } from './config'
 import { MAX_MEMBERS, memberBadges, parseFamilyMembers, WORD, type FamilyMember } from './family'
@@ -212,7 +210,7 @@ export function settingsFromStored(raw: unknown): HouseholdSettings {
   }
 }
 
-/** Members in the same form `FAMILY_MEMBERS` produces, through the same parser, so tagging behaves identically. */
+/** Members through the same parser as typed names, so tagging behaves identically. */
 export function familyMembersFromSettings(settings: HouseholdSettings): FamilyMember[] {
   return parseFamilyMembers(settings.members.map((m) => [m.name, m.nicknames.join('|')].filter(Boolean).join('=')).join(','))
 }

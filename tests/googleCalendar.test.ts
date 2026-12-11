@@ -2,12 +2,12 @@ import { randomBytes } from 'node:crypto'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { GET as calendarGet } from '@/app/api/calendar/route'
-import { buildCalendarView, buildViewFromEvents, type CalendarEvent } from '@/lib/calendar'
+import type { CalendarEvent } from '@/lib/calendar'
 import { chosenCalendarIds, MAX_CALENDARS } from '@/lib/calendarChoice'
 import { loadCalendarSettings, saveCalendarChoice } from '@/lib/calendarSettings'
 import { decryptSecret, encryptionKey, encryptSecret } from '@/lib/crypto'
 import { createHouseholdWithOwner } from '@/lib/db/entry'
-import { addCalendar, listCalendars, replaceGoogleCalendars, saveGoogleGrant, updateHouseholdSettings } from '@/lib/db/households'
+import { listCalendars, replaceGoogleCalendars, saveGoogleGrant, updateHouseholdSettings } from '@/lib/db/households'
 import { migrate } from '@/lib/db/migrate'
 import type { Db, HouseholdId } from '@/lib/db/sql'
 import { parseFamilyMembers } from '@/lib/family'
@@ -132,48 +132,6 @@ describe('mapping Google events', () => {
     expect(mapGoogleEvent({ ...timed, eventType: 'workingLocation' }, ctx)).toBeNull()
     expect(mapGoogleEvent({ ...timed, start: { dateTime: 'soon' } }, ctx)).toBeNull()
     expect(mapGoogleEvent({ ...timed, end: { dateTime: '2026-12-05T09:00:00-05:00' } }, ctx)?.end).toBe('2026-12-05T15:00:00.000Z')
-  })
-
-  it('gives the same event as the iCal feed does', () => {
-    const ics = `BEGIN:VCALENDAR
-VERSION:2.0
-PRODID:-//test//EN
-X-WR-CALNAME:Family
-BEGIN:VEVENT
-UID:1
-DTSTAMP:20261201T000000Z
-DTSTART:20261205T150000Z
-DTEND:20261205T160000Z
-SUMMARY:Soccer
-LOCATION:Field 3
-DESCRIPTION:Bring water\\n@Mia
-ORGANIZER;CN=Will:mailto:will@example.com
-ATTENDEE;CN=Ana;PARTSTAT=ACCEPTED:mailto:ana@example.com
-ATTENDEE;PARTSTAT=TENTATIVE:mailto:bo@example.com
-X-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg-hij
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-PT30M
-END:VALARM
-BEGIN:VALARM
-ACTION:DISPLAY
-TRIGGER:-P1D
-END:VALARM
-END:VEVENT
-END:VCALENDAR`
-    const now = new Date('2026-12-05T14:00:00Z')
-    const fromIcs = buildCalendarView([ics], now, 'America/New_York', 3, 0, family)
-    const google = mapGoogleEvent(
-      {
-        ...timed,
-        description: 'Bring water<br>@Mia',
-        recurringEventId: undefined,
-        attendees: timed.attendees!.slice(0, 2),
-      },
-      ctx,
-    )!
-    const fromApi = buildViewFromEvents([{ name: 'Family', events: [google] }], now, 'America/New_York', 3, 0)
-    expect(fromApi).toEqual(fromIcs)
   })
 })
 
@@ -427,18 +385,12 @@ describe("a household's calendar view", () => {
     await connect(h)
     expect((await view(h, fake)).calendars[0].ok).toBe(true)
   })
-
-  it('ignores iCal rows, which households cannot add yet', async () => {
-    const h = await aHousehold()
-    await addCalendar(db, h, { source: 'ical', encryptedIcalUrl: encryptSecret('https://x', ENV), displayName: 'Old', position: 0 })
-    expect((await view(h, fakeGoogle())).notice).toBe('no-calendars')
-  })
 })
 
-describe('the calendar route in household mode', () => {
+describe('the calendar route', () => {
   const get = (offset = 0) => calendarGet(new NextRequest(`https://display.test/api/calendar?tz=America/New_York&offset=${offset}`))
 
-  function householdMode(fake: FakeGoogle) {
+  function withGoogle(fake: FakeGoogle) {
     vi.stubEnv('DATABASE_URL', 'postgres://unused/db')
     for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v as string)
     vi.stubGlobal('fetch', fake.fetch)
@@ -451,7 +403,7 @@ describe('the calendar route in household mode', () => {
     await replaceGoogleCalendars(db, h, [{ googleCalendarId: 'r@group', displayName: 'Route' }])
     const fake = fakeGoogle()
     fake.events = { 'r@group': [{ ...at('Swim', new Date().toISOString()), description: '@Mia' }] }
-    householdMode(fake)
+    withGoogle(fake)
     signedIn = h
     viewer = 'device'
     const res = await get()
@@ -468,7 +420,7 @@ describe('the calendar route in household mode', () => {
     await replaceGoogleCalendars(db, h, [{ googleCalendarId: 'x@group', displayName: 'X' }])
     const fake = fakeGoogle()
     fake.token = 'invalid_grant'
-    householdMode(fake)
+    withGoogle(fake)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     signedIn = h
     viewer = 'device'
@@ -487,14 +439,14 @@ describe('the calendar route in household mode', () => {
     await replaceGoogleCalendars(db, h, [{ googleCalendarId: 'down@group', displayName: 'Down' }])
     const fake = fakeGoogle()
     fake.events = { 'down@group': 500 }
-    householdMode(fake)
+    withGoogle(fake)
     vi.spyOn(console, 'error').mockImplementation(() => {})
     signedIn = h
     expect((await get()).status).toBe(502)
   })
 
   it('reports no calendars picked', async () => {
-    householdMode(fakeGoogle())
+    withGoogle(fakeGoogle())
     signedIn = await aHousehold()
     const res = await get()
     expect(res.status).toBe(200)

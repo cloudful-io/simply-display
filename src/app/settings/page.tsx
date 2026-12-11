@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { getDb } from '@/lib/db/client'
 import { getHousehold } from '@/lib/db/households'
 import { currentHouseholdId } from '@/lib/household'
-import { appMode } from '@/lib/mode'
 import { loadCalendarSettings, type CalendarSettings } from '@/lib/calendarSettings'
 import { ENCRYPTION_KEY_PROBLEM } from '@/lib/crypto'
 import { settingsFromStored, settingsToForm } from '@/lib/settings'
@@ -20,10 +19,9 @@ import SettingsTabs from './SettingsTabs'
 
 export const metadata: Metadata = { title: 'Settings · Simply Display' }
 
-/** The household's display settings (household mode). In single-household mode they're environment variables. */
+/** The household's display settings. */
 export default async function SettingsPage() {
   await connection()
-  if (appMode() !== 'household') notFound()
   const householdId = await currentHouseholdId()
   if (!householdId) redirect('/signin')
   const db = await getDb()

@@ -7,7 +7,6 @@ import { getHousehold } from '@/lib/db/households'
 import { currentHouseholdId, currentViewer } from '@/lib/household'
 import { deleteHouseholdEverywhere, type DeletionResult } from '@/lib/householdDeletion'
 import { confirmsName } from '@/lib/confirmName'
-import { appMode } from '@/lib/mode'
 import { photoStoreConfigured, rawBlobStore } from '@/lib/photoStore'
 
 export interface DeleteState {
@@ -19,7 +18,6 @@ export interface DeleteState {
  * signs the owner out. The owner confirms by typing the household's name.
  */
 export async function deleteHouseholdAction(_previous: DeleteState, data: FormData): Promise<DeleteState> {
-  if (appMode() !== 'household') redirect('/')
   const householdId = await currentHouseholdId()
   // Only the owner deletes; tablets never reach the settings page, but check anyway.
   if (!householdId || (await currentViewer()) !== 'owner') redirect('/signin')

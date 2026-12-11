@@ -74,7 +74,7 @@ export async function getJson<T>(url: string): Promise<T> {
   const body = await res.json().catch(() => ({}))
   if (res.status === 401) {
     // A full reload through the proxy, which picks the way back in: the token login (single household),
-    // or pairing for a tablet that was removed (household mode).
+    // or pairing for a tablet that was removed.
     window.location.replace(new URL('/', window.location.href))
     throw new Error('Signed out')
   }

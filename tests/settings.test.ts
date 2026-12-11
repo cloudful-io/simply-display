@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memberRows } from "@/app/settings/SettingsForm";
-import { readClientConfig } from "@/lib/config";
 import { parseFamilyMembers } from "@/lib/family";
-import { householdGate, singleHouseholdGate } from "@/lib/gate";
-import { configFor, membersFor } from "@/lib/householdConfig";
+import { householdGate } from "@/lib/gate";
 import {
   clientConfigFromSettings,
   DEFAULT_SETTINGS,
@@ -18,8 +16,6 @@ import {
   type SettingsForm,
 } from "@/lib/settings";
 
-const env = (vars: Record<string, string>) =>
-  vars as unknown as NodeJS.ProcessEnv;
 
 const form = (overrides: Partial<SettingsForm> = {}): SettingsForm => ({
   members: [
@@ -191,29 +187,15 @@ describe("settings round trips", () => {
   });
 });
 
-describe("config source", () => {
-  const ENV = env({
-    TEMPERATURE_UNIT: "fahrenheit",
-    IDLE_SECONDS: "90",
-    FAMILY_MEMBERS: "Ana,Ben",
-  });
-
-  it("tags members exactly as FAMILY_MEMBERS would", () => {
+describe("display settings", () => {
+  it("tags members exactly as typed names would", () => {
     expect(familyMembersFromSettings(SAVED)).toEqual(
       parseFamilyMembers("Mia,Dad=Will|Daddy"),
     );
   });
 
-  it("reads environment variables in single-household mode, whatever is saved", () => {
-    expect(configFor("single", SAVED, ENV)).toEqual(readClientConfig(ENV));
-    expect(membersFor("single", SAVED, ENV).map((m) => m.name)).toEqual([
-      "Ana",
-      "Ben",
-    ]);
-  });
-
-  it("reads the household's settings in household mode, not the environment", () => {
-    expect(configFor("household", SAVED, ENV)).toEqual({
+  it("turns the household's settings into the display's", () => {
+    expect(clientConfigFromSettings(SAVED)).toEqual({
       temperatureUnit: "celsius",
       fallbackLocation: { latitude: 40.7, longitude: -74, name: "NYC" },
       idleSeconds: 30,
@@ -223,24 +205,17 @@ describe("config source", () => {
         { name: "Dad", label: "D" },
       ],
     });
-    expect(membersFor("household", SAVED, ENV).map((m) => m.name)).toEqual([
-      "Mia",
-      "Dad",
-    ]);
-    expect(configFor("household", null, ENV)).toEqual(
-      clientConfigFromSettings(DEFAULT_SETTINGS),
-    );
-    expect(membersFor("household", null, ENV)).toEqual([]);
+    expect(clientConfigFromSettings(DEFAULT_SETTINGS)).toEqual({
+      temperatureUnit: "fahrenheit",
+      fallbackLocation: null,
+      idleSeconds: 60,
+      slideSeconds: 15,
+      familyMembers: [],
+    });
+    expect(familyMembersFromSettings(DEFAULT_SETTINGS)).toEqual([]);
   });
 
-  it("opens /settings only to signed-in owners in household mode", () => {
-    expect(
-      singleHouseholdGate({
-        pathname: "/settings",
-        authMode: "locked",
-        tokenValid: true,
-      }),
-    ).toEqual({ action: "not-found" });
+  it("opens /settings only to signed-in owners", () => {
     expect(
       householdGate({
         pathname: "/settings",

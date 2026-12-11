@@ -1,5 +1,5 @@
 /**
- * Owner sign-in with Google (household mode only). Sessions are encrypted JWT cookies holding the
+ * Owner sign-in with Google. Sessions are encrypted JWT cookies holding the
  * owner's household id; the first sign-in creates the household. Sign-in asks Google for `openid`
  * and `email` only. Calendar access is asked for separately, when the owner connects calendars in
  * settings, and photo access when they connect Google Photos (`connectParams`). Those sign-ins return a

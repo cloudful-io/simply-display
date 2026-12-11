@@ -1,13 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { calendarUrls } from '@/lib/config'
 import { currentFamilyMembers } from '@/lib/householdConfig'
-import { buildCalendarView, fetchFeeds, isAllowedCalendarUrl, MAX_DAY_OFFSET, type CalendarView } from '@/lib/calendar'
+import { MAX_DAY_OFFSET, type CalendarView } from '@/lib/calendar'
 import { isValidTimeZone } from '@/lib/dates'
 import { getDb } from '@/lib/db/client'
 import { GoogleAccessError } from '@/lib/googleCalendar'
 import { currentHouseholdId, currentViewer } from '@/lib/household'
 import { householdCalendarView } from '@/lib/householdCalendar'
-import { appMode } from '@/lib/mode'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +20,7 @@ export async function GET(request: NextRequest) {
   if (!(offset >= 0 && offset <= MAX_DAY_OFFSET)) {
     return NextResponse.json({ error: `offset must be a whole number from 0 to ${MAX_DAY_OFFSET}` }, { status: 400 })
   }
-  return appMode() === 'household' ? householdCalendar(tz, offset) : singleHouseholdCalendar(tz, offset)
+  return householdCalendar(tz, offset)
 }
 
 /** Show whatever loaded; only fail when no calendar did. */
@@ -48,21 +46,6 @@ async function householdCalendar(tz: string, offset: number) {
           : COULD_NOT_LOAD
       return NextResponse.json(body, { status: 502 })
     }
-    console.error('calendar:', error)
-    return NextResponse.json(COULD_NOT_LOAD, { status: 502 })
-  }
-}
-
-/** Today's app: the secret iCal addresses in GOOGLE_CALENDAR_ICS_URLS. */
-async function singleHouseholdCalendar(tz: string, offset: number) {
-  const urls = calendarUrls().map((u) => u.replace(/^webcal:\/\//i, 'https://'))
-  if (urls.length === 0 || !urls.every(isAllowedCalendarUrl)) {
-    return NextResponse.json({ error: 'GOOGLE_CALENDAR_ICS_URLS is missing or invalid.' }, { status: 500 })
-  }
-  try {
-    const [feeds, members] = await Promise.all([fetchFeeds(urls), currentFamilyMembers()])
-    return respond(buildCalendarView(feeds, new Date(), tz, PAGE_DAYS, offset, members))
-  } catch (error) {
     console.error('calendar:', error)
     return NextResponse.json(COULD_NOT_LOAD, { status: 502 })
   }

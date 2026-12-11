@@ -162,10 +162,4 @@ describe('pairing API', () => {
     expect(await check({ cookie: sent, body: { code } })).toBe(next === code ? 'waiting' : 'expired')
     expect(await check({ cookie: sent, body: { code: next } })).toBe('waiting')
   })
-
-  it('does not exist in single-household mode', async () => {
-    vi.stubEnv('DATABASE_URL', '')
-    expect((await start(post('/api/pair/start'))).status).toBe(404)
-    expect((await status(post('/api/pair/status', { body: { code: 'ABCDEF' } }))).status).toBe(404)
-  })
 })

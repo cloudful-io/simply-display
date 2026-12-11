@@ -1,4 +1,4 @@
-/** The Google access household mode asks for beyond sign-in. All read-only. */
+/** The Google access the app asks for beyond sign-in. All read-only. */
 export const CALENDAR_SCOPES = [
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
   'https://www.googleapis.com/auth/calendar.events.readonly',

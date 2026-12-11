@@ -1,5 +1,5 @@
 /**
- * Rate limits for pairing and sign-in (household mode). Fixed windows per key, counted in a store
+ * Rate limits for pairing and sign-in. Fixed windows per key, counted in a store
  * every serverless instance shares (Postgres in production, memory in tests). Keys are hashes of
  * the limit's name and what it counts, so IP addresses and codes aren't stored as such.
  */

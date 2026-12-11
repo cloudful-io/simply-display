@@ -8,7 +8,7 @@ const csp = [
   // Next.js injects inline bootstrap scripts; dev mode also needs eval for fast refresh.
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://lh3.googleusercontent.com",
+  "img-src 'self' data: blob:",
   "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net",
   "font-src 'self'",
   "manifest-src 'self'",

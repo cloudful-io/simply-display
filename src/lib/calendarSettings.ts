@@ -1,5 +1,5 @@
 /**
- * The Calendars part of the settings page (household mode): whether Google calendar access is
+ * The Calendars part of the settings page: whether Google calendar access is
  * connected, the owner's calendars to choose from, and saving the choice.
  */
 import { MAX_CALENDARS } from './calendarChoice'
@@ -35,7 +35,7 @@ export async function loadCalendarSettings(
   fetchImpl: Fetch = fetch,
 ): Promise<CalendarSettings> {
   if (!encryptionKey(env)) return { status: 'misconfigured' }
-  const saved = (await listCalendars(db, householdId)).filter((c) => c.source === 'google' && c.googleCalendarId)
+  const saved = await listCalendars(db, householdId)
   const google = await householdGoogle(db, householdId, env)
   if (!google) return saved.length ? { status: 'reconnect', chosen: saved.map((c) => c.displayName) } : { status: 'not-connected' }
   let list: GoogleCalendarChoice[]
@@ -47,13 +47,13 @@ export async function loadCalendarSettings(
     return { status: 'unavailable', chosen: saved.map((c) => c.displayName) }
   }
   const byId = new Map(list.map((c) => [c.id, c]))
-  const chosen = saved.filter((c) => byId.has(c.googleCalendarId!)).map((c) => c.googleCalendarId!)
+  const chosen = saved.filter((c) => byId.has(c.googleCalendarId)).map((c) => c.googleCalendarId)
   const chosenSet = new Set(chosen)
   return {
     status: 'connected',
     choices: [...chosen.map((id) => byId.get(id)!), ...list.filter((c) => !chosenSet.has(c.id))],
     chosen,
-    missing: saved.filter((c) => !byId.has(c.googleCalendarId!)).map((c) => c.displayName),
+    missing: saved.filter((c) => !byId.has(c.googleCalendarId)).map((c) => c.displayName),
   }
 }
 

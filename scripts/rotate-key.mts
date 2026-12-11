@@ -29,9 +29,8 @@ try {
     for (const failure of count.failed) console.log(`  failed: ${failure}`)
   }
   line('Google tokens', report.googleTokens)
-  line('iCal addresses', report.icalAddresses)
   line('Photos', report.photos)
-  const failed = [report.googleTokens, report.icalAddresses, report.photos].some((c) => c && c.failed.length)
+  const failed = [report.googleTokens, report.photos].some((c) => c && c.failed.length)
   if (failed) {
     console.error('Some values were not rotated. Keep ENCRYPTION_KEY_PREVIOUS set, fix the cause, and run this again.')
     process.exitCode = 1

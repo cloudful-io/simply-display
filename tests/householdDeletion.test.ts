@@ -65,12 +65,11 @@ describe('encryption with a previous key', () => {
 })
 
 describe('rotating the encryption key', () => {
-  it('re-encrypts every stored token, iCal address and photo, and can run again', async () => {
+  it('re-encrypts every stored token and photo, and can run again', async () => {
     const a = await aHousehold()
     const b = await aHousehold()
     await saveGoogleGrant(db, a, { encryptedRefreshToken: encryptSecret('1//token-a', ON_OLD), scopes: ['openid'] })
     await saveGoogleGrant(db, b, { encryptedRefreshToken: encryptSecret('1//token-b', ON_OLD), scopes: ['openid'] })
-    await addCalendar(db, a, { source: 'ical', encryptedIcalUrl: encryptSecret('https://example.com/secret.ics', ON_OLD), displayName: 'School', position: 0 })
     const raw = memoryStore()
     const keyA = newPhotoKey(a)
     await encryptedStore(raw, ON_OLD).put(keyA, Buffer.from('jpeg:a'), 'image/jpeg')
@@ -86,15 +85,12 @@ describe('rotating the encryption key', () => {
 
     const first = await rotateEncryption(db, raw, ROTATING)
     expect(first.googleTokens).toMatchObject({ rotated: 2, failed: [] })
-    expect(first.icalAddresses).toMatchObject({ rotated: 1, failed: [] })
     expect(first.photos).toEqual({ rotated: 2, current: 0, failed: [] })
 
     // Everything now opens with the new key alone.
     const { rows: grants } = await db.query<{ t: Uint8Array }>('SELECT encrypted_refresh_token AS t FROM google_grants')
     const tokens = grants.map((g) => decryptSecret(g.t, ON_NEW))
     expect(tokens).toEqual(expect.arrayContaining(['1//token-a', '1//token-b']))
-    const { rows: cals } = await db.query<{ u: Uint8Array }>('SELECT encrypted_ical_url AS u FROM calendars WHERE encrypted_ical_url IS NOT NULL')
-    expect(cals.map((c) => decryptSecret(c.u, ON_NEW))).toEqual(['https://example.com/secret.ics'])
     // Each photo moved to new files (never overwritten), and the old ones are gone.
     const moved = (await getPhoto(db, a, photoRow.id))!
     expect(moved.storageKey).not.toBe(keyA)
@@ -169,8 +165,7 @@ async function aFullHousehold(store: ReturnType<typeof memoryStore>) {
   const h = await aHousehold()
   await saveGoogleGrant(db, h, { encryptedRefreshToken: encryptSecret(`1//refresh-${h}`, ON_NEW), scopes: ['openid'] })
   const tablet = await aPairedTablet(h)
-  await addCalendar(db, h, { source: 'google', googleCalendarId: 'family@group.calendar.google.com', displayName: 'Family', position: 0 })
-  await addCalendar(db, h, { source: 'ical', encryptedIcalUrl: encryptSecret('https://example.com/s.ics', ON_NEW), displayName: 'School', position: 1 })
+  await addCalendar(db, h, { googleCalendarId: 'family@group.calendar.google.com', displayName: 'Family', position: 0 })
   const key = newPhotoKey(h)
   await addPhoto(db, h, { pickerMediaId: 'm1', storageKey: key, width: 2560, height: 1920, position: 0 })
   await store.put(key, Buffer.from('x'), 'application/octet-stream')
@@ -197,7 +192,7 @@ describe('deleting a household', () => {
     expect(await authenticateDevice(db, tablet)).toBeNull()
 
     // The other household keeps everything.
-    expect(await rowsFor(other.h)).toEqual({ owners: 1, devices: 1, calendars: 2, photos: 1, orphanGrants: 0 })
+    expect(await rowsFor(other.h)).toEqual({ owners: 1, devices: 1, calendars: 1, photos: 1, orphanGrants: 0 })
     expect(await store.list(householdFolder(other.h))).toHaveLength(3)
     expect(await authenticateDevice(db, other.tablet)).not.toBeNull()
 

@@ -8,7 +8,7 @@ import { migrate } from '@/lib/db/migrate'
 import { approvePairing, createPairingCode, pairingStatus } from '@/lib/db/pairing'
 import type { Db, HouseholdId } from '@/lib/db/sql'
 import { checkDeviceName, CODE_DIDNT_MATCH, MAX_DEVICE_NAME } from '@/lib/devices'
-import { householdGate, signInReturnPath, singleHouseholdGate } from '@/lib/gate'
+import { householdGate, signInReturnPath } from '@/lib/gate'
 import { respond } from '@/lib/gateResponse'
 import { formatPairingCode, PAIRING_TTL_MS } from '@/lib/pairing'
 import { hashPairingNonce, newPairingNonce } from '@/lib/pairingSecrets'
@@ -180,9 +180,7 @@ describe('reaching the approval page', () => {
     }
   })
 
-  it('keeps the Devices page for signed-in owners in household mode', () => {
+  it('keeps the Devices page for signed-in owners', () => {
     expect(householdGate({ pathname: '/devices', configProblem: null, householdId: null })).toEqual({ action: 'redirect', to: '/signin' })
-    expect(singleHouseholdGate({ pathname: '/devices', authMode: 'open', tokenValid: false })).toEqual({ action: 'not-found' })
-    expect(singleHouseholdGate({ pathname: '/pair/approve', authMode: 'open', tokenValid: false })).toEqual({ action: 'not-found' })
   })
 })

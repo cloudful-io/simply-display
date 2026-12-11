@@ -6,7 +6,6 @@ import { getDb } from '@/lib/db/client'
 import { approvePairing } from '@/lib/db/pairing'
 import { checkDeviceName, CODE_DIDNT_MATCH } from '@/lib/devices'
 import { currentHouseholdId } from '@/lib/household'
-import { appMode } from '@/lib/mode'
 import { normalizePairingCode } from '@/lib/pairing'
 import { checkLimits, clientIp, LIMITS, postgresStore, waitMessage } from '@/lib/rateLimit'
 
@@ -20,7 +19,6 @@ export interface ApproveState {
 
 export async function approveTablet(_previous: ApproveState, data: FormData): Promise<ApproveState> {
   const typed = { code: String(data.get('code') ?? ''), name: String(data.get('name') ?? '') }
-  if (appMode() !== 'household') return { ...typed, errors: { code: 'Pairing is only available in household mode.' } }
   // Set by the proxy from the owner's session; this action can't be reached without one.
   const householdId = await currentHouseholdId()
   if (!householdId) redirect('/signin')

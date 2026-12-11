@@ -28,7 +28,7 @@ const STATUS_MARK: Record<Attendee['status'], string> = {
 
 interface Props {
   event: CalendarEvent
-  /** FAMILY_MEMBERS, for the event's member tags. */
+  /** The household's family members, for the event's member tags. */
   members: MemberBadge[]
   onClose: () => void
 }

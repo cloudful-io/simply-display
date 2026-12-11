@@ -2,11 +2,10 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { headers } from 'next/headers'
-import { notFound, redirect } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { signIn } from '@/auth'
 import { getDb } from '@/lib/db/client'
 import { signInReturnPath } from '@/lib/gate'
-import { appMode } from '@/lib/mode'
 import { checkLimits, clientIp, LIMITS, postgresStore } from '@/lib/rateLimit'
 
 export const metadata: Metadata = { title: 'Sign in · Simply Display' }
@@ -35,7 +34,6 @@ export default async function SignInPage({
 }) {
   // The mode comes from the server's environment at request time, not at build time.
   await connection()
-  if (appMode() !== 'household') notFound()
   const { error, next, deleted } = await searchParams
   const deletedNotice = deleted ? DELETED[deleted] : undefined
   // Only the approval page is a place to come back to; anything else goes to the account page.

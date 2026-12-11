@@ -3,8 +3,8 @@
  *
  * 1. Set the new key as ENCRYPTION_KEY and the old one as ENCRYPTION_KEY_PREVIOUS, and deploy: the
  *    app then opens values under either key and writes new ones with the new key.
- * 2. Run `npm run rotate-key` with the same variables. It re-encrypts Google refresh tokens, iCal
- *    addresses and photo copies that still use the old key. Running it again is safe: values already
+ * 2. Run `npm run rotate-key` with the same variables. It re-encrypts Google refresh tokens and
+ *    photo copies that still use the old key. Running it again is safe: values already
  *    under the new key are left alone, so it can be re-run after an interruption.
  *
  * Photo files are never overwritten (Blob storage's CDN would keep serving the old content): each
@@ -30,7 +30,6 @@ export interface RotationCount {
 
 export interface RotationReport {
   googleTokens: RotationCount
-  icalAddresses: RotationCount
   /** Photos (each a copy and its thumbnail); null when there's no photo store to rotate. */
   photos: RotationCount | null
 }
@@ -113,7 +112,6 @@ async function rotatePhotos(db: Db, raw: PhotoStore, env: NodeJS.ProcessEnv): Pr
 export async function rotateEncryption(db: Db, rawPhotoStore: PhotoStore | null, env: NodeJS.ProcessEnv = process.env): Promise<RotationReport> {
   return {
     googleTokens: await rotateColumn(db, 'google_grants', 'owner_id', 'encrypted_refresh_token', env),
-    icalAddresses: await rotateColumn(db, 'calendars', 'id', 'encrypted_ical_url', env),
     photos: rawPhotoStore ? await rotatePhotos(db, rawPhotoStore, env) : null,
   }
 }

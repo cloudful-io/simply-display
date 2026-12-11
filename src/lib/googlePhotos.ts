@@ -1,5 +1,5 @@
 /**
- * The Google Photos Picker API, for household mode. The owner picks photos in Google's own Picker;
+ * The Google Photos Picker API. The owner picks photos in Google's own Picker;
  * the server then reads the picked items and downloads each one once, sized by Google for a screen.
  * Picker links stop working after about an hour, so the app keeps its own copies (see householdPhotos.ts).
  */

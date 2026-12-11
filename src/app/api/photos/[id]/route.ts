@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getDb } from '@/lib/db/client'
 import { getPhoto } from '@/lib/db/households'
 import { currentHouseholdId } from '@/lib/household'
-import { appMode } from '@/lib/mode'
 import { blobStore, thumbKey } from '@/lib/photoStore'
 
 export const dynamic = 'force-dynamic'
@@ -14,7 +13,6 @@ export const dynamic = 'force-dynamic'
  * thumbnail instead, or the full copy for photos copied before thumbnails were.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (appMode() !== 'household') return new NextResponse('Not found', { status: 404 })
   const householdId = await currentHouseholdId()
   if (!householdId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id } = await params

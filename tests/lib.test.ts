@@ -1,59 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { authMode, isPublicPath, isValidCookie, isValidToken, tokenDigest } from '@/lib/auth'
-import { calendarUrls, readClientConfig } from '@/lib/config'
 import { addDays, dayKey, isValidTimeZone } from '@/lib/dates'
 import { citySearchUrl, describeWeatherCode, formatPlaceName, parseCitySearch, parseForecast, reverseGeocodeUrl, searchCities } from '@/lib/weather'
 
-const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv
-
-describe('auth', () => {
-  it('is open in development and refuses production without a token', () => {
-    expect(authMode(env({ NODE_ENV: 'development' }))).toBe('open')
-    expect(authMode(env({ NODE_ENV: 'production' }))).toBe('misconfigured')
-    expect(authMode(env({ NODE_ENV: 'production', ACCESS_TOKEN: 'a'.repeat(24) }))).toBe('locked')
-  })
-
-  it('refuses short tokens and the old example placeholder in every environment', () => {
-    for (const NODE_ENV of ['development', 'production']) {
-      expect(authMode(env({ NODE_ENV, ACCESS_TOKEN: 'a'.repeat(23) }))).toBe('misconfigured')
-      expect(authMode(env({ NODE_ENV, ACCESS_TOKEN: 'change-me-to-a-long-random-string' }))).toBe('misconfigured')
-    }
-  })
-
-  it('treats only the exact public paths as public', () => {
-    for (const p of ['/login', '/api/login', '/privacy', '/terms', '/icon.svg', '/manifest.webmanifest', '/favicon.ico']) expect(isPublicPath(p)).toBe(true)
-    for (const p of ['/', '/loginx', '/login/extra', '/api/login-admin', '/api/loginx', '/icon.svgx', '/api/calendar', '/privacy/x', '/privacy/', '/terms.json', '/terms/x', '/Privacy', '/TERMS']) {
-      expect(isPublicPath(p)).toBe(false)
-    }
-  })
-
-  it('validates tokens and cookies', async () => {
-    expect(await isValidToken('secret', 'secret')).toBe(true)
-    expect(await isValidToken('wrong', 'secret')).toBe(false)
-    const cookie = await tokenDigest('secret')
-    expect(cookie).not.toContain('secret')
-    expect(await isValidCookie(cookie, 'secret')).toBe(true)
-    expect(await isValidCookie(cookie, 'other')).toBe(false)
-    expect(await isValidCookie(undefined, 'secret')).toBe(false)
-  })
-})
-
-describe('config', () => {
-  it('uses defaults', () => {
-    expect(readClientConfig(env({}))).toEqual({ temperatureUnit: 'fahrenheit', fallbackLocation: null, idleSeconds: 60, slideSeconds: 15, familyMembers: [] })
-  })
-
-  it('reads overrides', () => {
-    const config = readClientConfig(
-      env({ TEMPERATURE_UNIT: 'celsius', FALLBACK_LATITUDE: '40.7', FALLBACK_LONGITUDE: '-74', FALLBACK_LOCATION_NAME: 'NYC', IDLE_SECONDS: '30', SLIDE_SECONDS: 'abc', FAMILY_MEMBERS: 'Mia,Dad=Will' }),
-    )
-    expect(config).toEqual({ temperatureUnit: 'celsius', fallbackLocation: { latitude: 40.7, longitude: -74, name: 'NYC' }, idleSeconds: 30, slideSeconds: 15, familyMembers: [{ name: 'Mia', label: 'M' }, { name: 'Dad', label: 'D' }] })
-  })
-
-  it('splits calendar URLs', () => {
-    expect(calendarUrls(env({ GOOGLE_CALENDAR_ICS_URLS: ' https://a/x.ics , ,https://b/y.ics' }))).toEqual(['https://a/x.ics', 'https://b/y.ics'])
-  })
-})
 
 describe('dates', () => {
   it('computes day keys per time zone', () => {
