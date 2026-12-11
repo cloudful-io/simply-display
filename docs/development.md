@@ -24,7 +24,7 @@
 
 ## Local database
 
-The app runs without a database. Household mode, which is still being built, uses Postgres and switches on when `DATABASE_URL` is set.
+The app runs without a database, in single-household mode. Household mode, which production uses, needs Postgres and switches on when `DATABASE_URL` is set.
 
 - The tests don't need a database server: they run a real Postgres engine in-process (PGlite).
 - To try migrations against a real database, run Postgres locally (Homebrew `postgresql@14` or newer, or Docker), create a database, and run:
