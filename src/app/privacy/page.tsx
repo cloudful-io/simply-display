@@ -105,8 +105,13 @@ export default function PrivacyPage() {
         <ul>
           <li>We don’t sell your data, and we don’t use it for advertising.</li>
           <li>
-            We share it only with the service providers that run Simply Display for us: Vercel (hosting and photo
-            storage) and the database host. They process it on our behalf and for no other purpose.
+            We share it only with the service providers that run Simply Display for us: Vercel (hosting, photo
+            storage, error logs and page-view counts) and the database host. They process it on our behalf and for no
+            other purpose.
+          </li>
+          <li>
+            Page views are counted with Vercel Web Analytics, which uses no cookies and doesn’t identify you. It records
+            the page’s address (without anything after a “?”), and the browser and country of the visit.
           </li>
           <li>
             Weather and place names come from Open-Meteo and BigDataCloud. The tablet asks them directly using its

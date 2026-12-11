@@ -42,7 +42,7 @@ flowchart LR
 
 | Component | Responsibility | Interfaces |
 | --- | --- | --- |
-| `src/proxy.ts` | Gate for every route except Next.js build assets. Single-household mode: the shared token, with an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`. Household mode: an owner session or a paired tablet's device token (cookie `sd_device`, looked up, rotated and touched by `authenticateDevice`), with `/signin`, `/api/auth/*`, `/pair`, `/api/pair/start`, `/api/pair/status`, `/privacy`, `/terms` and icons public; the display (`/`) redirects to `/pair` and other pages to `/signin` (`/pair/approve` adds `?next=` so sign-in comes back to it with the code), and the household id (from the session, or else the device) is passed on in the `x-simply-household` request header. A device token opens the display and its APIs but never the owner's pages (`/account`, `/settings`, `/devices`, `/pair/approve`); a paired tablet on `/pair` goes back to `/`; a token that no longer works is cleared. APIs answer 401 in both. Decisions are in `src/lib/gate.ts` | Cookie `sd_auth`, or the Auth.js session cookie, or `sd_device` |
+| `src/proxy.ts` | Gate for every route except Next.js build assets and Vercel's own `/_vercel/` paths (Web Analytics). Single-household mode: the shared token, with an exact list of public paths (`/login`, `/api/login`, `/privacy`, `/terms`, icons, manifest); pages redirect to `/login`. Household mode: an owner session or a paired tablet's device token (cookie `sd_device`, looked up, rotated and touched by `authenticateDevice`), with `/signin`, `/api/auth/*`, `/pair`, `/api/pair/start`, `/api/pair/status`, `/privacy`, `/terms` and icons public; the display (`/`) redirects to `/pair` and other pages to `/signin` (`/pair/approve` adds `?next=` so sign-in comes back to it with the code), and the household id (from the session, or else the device) is passed on in the `x-simply-household` request header. A device token opens the display and its APIs but never the owner's pages (`/account`, `/settings`, `/devices`, `/pair/approve`); a paired tablet on `/pair` goes back to `/`; a token that no longer works is cleared. APIs answer 401 in both. Decisions are in `src/lib/gate.ts` | Cookie `sd_auth`, or the Auth.js session cookie, or `sd_device` |
 | `src/auth.ts` | Auth.js v5 configuration: Google provider (`openid email`), encrypted JWT sessions (30 days) holding the household id, which the first sign-in creates | Auth.js |
 | `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session); 404 in single-household mode | Auth.js |
 | `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google" (afterwards it returns to `?next=` only if that's the approval page, otherwise `/account`); the owner's household with links to settings, devices and pairing, and a sign-out button. After a household is deleted, the sign-in page says so (`?deleted=`), and links to Google's permissions page if revoking failed. Household mode only (404 otherwise) | Server actions |
@@ -76,6 +76,7 @@ flowchart LR
 | `MemberBadges` | Initial badges for tagged family members, their colours, and screen-reader names ("For Mia and Leo") |
 | `hooks.ts` | `usePolling` (keeps last good data, refreshes when the page becomes visible), `useNow`, `useWakeLock`, `getJson` (on 401 reloads `/`, so the proxy sends it to `/login` or, for a removed tablet, `/pair`) |
 | `icons.tsx` | Inline SVG line icons in the text colour |
+| `PageViews` | Vercel Web Analytics on every page (production builds only): cookieless page-view counts, with query strings and fragments removed before sending |
 
 ### Shared logic (`src/lib`, unit-tested in `tests/`)
 
@@ -93,6 +94,7 @@ flowchart LR
 | `householdCalendar.ts` | A household's view: its chosen Google calendars in order, through its grant. One failing calendar is marked "didn't load"; a refused grant fails the whole request |
 | `calendarSettings.ts`, `calendarChoice.ts` | The settings page's Calendars section: connection state, the owner's calendars (chosen first, in order), saving a choice (at most 6, only the owner's own calendars, names taken from Google) |
 | `googleScopes.ts` | The read-only calendar scopes asked for when connecting calendars |
+| `monitoring.ts`, `src/instrumentation.ts` | Server errors (pages, API routes, server actions, the proxy) logged by Next.js's `onRequestError` as one JSON line in Vercel's runtime logs (`"event":"request_error"`): method, path without its query, route, error name, message (300 characters at most) and React's digest. Never headers, cookies or query strings |
 | `crypto.ts` | AES-256-GCM encryption with `ENCRYPTION_KEY`: Google refresh tokens, iCal addresses, and photo copies bound to their storage key (so a copy moved elsewhere won't decrypt). During a key rotation, values under `ENCRYPTION_KEY_PREVIOUS` still open; `reencryptBytes` moves one to the current key |
 | `keyRotation.ts` | `npm run rotate-key` (`scripts/rotate-key.mts`): re-encrypts every Google refresh token and iCal address, and moves every photo to new files, still under the previous key; reports counts and failures, never values; safe to run again |
 | `householdDeletion.ts`, `confirmName.ts` | Deleting a household: its Blob folder, then revoking its Google grant (best effort), then its row, whose cascades remove the rest. The owner confirms by typing the household's name |
@@ -361,6 +363,8 @@ sequenceDiagram
 
 ### Reliability and operations
 
+- **Monitoring (Vercel only, #30):** server errors are JSON lines in the project's runtime logs (Vercel dashboard → Logs, search `request_error`), and page views are in Web Analytics (enabled in the project's Analytics tab). There are no alerts: check the logs during the beta. Hobby keeps runtime logs only briefly; Pro keeps them longer.
+
 - Each client poll keeps the last good data on failure and retries on the next interval or when the page becomes visible.
 - Calendar feeds are fetched and read independently: one that fails is logged and reported in the legend, and the rest still show.
 - Requests for a new calendar range or a searched city ignore older responses, so the screen never shows one place's or range's data under another's label.
@@ -403,6 +407,9 @@ sequenceDiagram
 ## Constraints and open questions
 
 ### Constraints
+
+- Hosting: Vercel's Hobby plan is for personal, non-commercial use only. A household's own display fits; offering the app to other households needs Pro (#30).
+- Google OAuth verification is not yet approved (#30). Until it is, sign-in shows Google's unverified-app warning or, while the consent screen is in Testing, only listed test users can sign in and their grants expire after 7 days.
 
 - Single-household mode: the Google Photos share page format is unofficial and may change; only about the first 300 photos load. Household mode uses the official Picker instead, but picked photos don't follow later changes to an album.
 - The photo cache lives in server memory, so each serverless instance fetches the album separately.
