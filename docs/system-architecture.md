@@ -103,7 +103,7 @@ flowchart LR
 | `weather.ts` | Forecast request and parsing, weather codes, compass points, place names, city search |
 | `chart.ts` | Axis scales, hour/weekday labels, page titles |
 | `dates.ts` | Day keys per time zone, date arithmetic, time-zone validation |
-| `mode.ts` | `appMode()`: `household` when `DATABASE_URL` is set, otherwise `single`. Nothing switches on it yet; household features check it as they land |
+| `mode.ts` | `appMode()`: `household` when `DATABASE_URL` is set, otherwise `single`. Production runs in household mode; single-household mode remains until #31 removes it |
 | `db/client.ts` | `getDb()`: a shared `pg` pool, household mode only. The driver is loaded on first use, so single-household mode never loads or connects to a database |
 | `db/migrate.ts`, `db/migrations/` | Versioned SQL migrations, applied in order, each in a transaction under an advisory lock and recorded in `schema_migrations` with a checksum. Re-running applies nothing; editing an applied file is an error |
 | `db/entry.ts` | The only lookups that run before a household is known: an owner by Google account, a device by token hash, and sign-up (household and owner together). Each returns a `HouseholdId`. `authenticateDevice` checks a tablet's token on each request (current, or the one it replaced within 24 hours), rotates it after 30 days and updates `last_seen_at` at most once an hour |
@@ -124,7 +124,7 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `ACCESS_TOKEN` | In production | Shared secret entered once per device on `/login`; at least 24 characters |
+| `ACCESS_TOKEN` | Single-household mode, in production | Shared secret entered once per device on `/login`; at least 24 characters |
 | `GOOGLE_PHOTOS_ALBUM_URL` | Single-household mode | Google Photos shared-album link |
 | `GOOGLE_CALENDAR_ICS_URLS` | Yes | One or more secret iCal addresses, comma-separated; order sets calendar colours |
 | `FAMILY_MEMBERS` | No (*Settings page*) | Members for `@Name` tags, e.g. `Mia,Leo,Dad=Will\|Daddy`; one word per name, nicknames after `=` separated by `\|`; at most 12 |
@@ -132,7 +132,7 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 | `FALLBACK_LATITUDE`, `FALLBACK_LONGITUDE`, `FALLBACK_LOCATION_NAME` | No (*Settings page*) | Location used when the tablet won't share its own |
 | `IDLE_SECONDS` | No (*Settings page*) | Seconds without touches before returning to photos (default 60) |
 | `SLIDE_SECONDS` | No (*Settings page*) | Seconds per photo (default 15) |
-| `DATABASE_URL` | No | Postgres connection string. Setting it switches on household mode: Google sign-in for owners replaces the shared token. Not set in production until the first household moves over (#31) |
+| `DATABASE_URL` | No | Postgres connection string. Setting it switches on household mode: Google sign-in for owners replaces the shared token. Set in production, for the Production environment only, by the Neon Postgres store connected to the Vercel project |
 | `AUTH_SECRET` | In household mode | Encrypts owner session cookies; at least 32 characters (`openssl rand -base64 32`). Without it, or without the Google client settings, household mode answers 503 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | In household mode | Google OAuth web client for owner sign-in and the calendar grant (#18). Production on Vercel and the owner's `.env.local` only. Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://display.cloudful.io/api/auth/callback/google`. The consent screen's authorized domain is `cloudful.io`, verified in Google Search Console (a Domain property, by DNS TXT record); its home page, privacy policy and terms are on `https://display.cloudful.io/`. The Google Cloud project needs the Google Calendar API enabled |
 | `BLOB_READ_WRITE_TOKEN` | To pick photos (household mode) | Token of a **private** Vercel Blob store, where copies of picked photos are kept. Vercel sets it when a Blob store is connected to the project; copy it to `.env.local` to pick photos locally. The Google Cloud project also needs the Google Photos Picker API enabled |
@@ -145,7 +145,10 @@ Settings are environment variables. On Vercel they're set for Production; a chan
 - The Vercel project is connected to the GitHub repository. A merge to `main` builds and deploys production; each pull request gets a preview build behind Vercel's own login.
 - Secrets are set for the Production environment only, so preview builds can't read the owner's data.
 - Vercel's **Redeploy** rebuilds the code of the deployment it's started from. To apply a changed setting, redeploy the newest production deployment (the latest `main`).
-- The production access token is kept locally in `.vercel/production-access-token` (ignored by git).
+- The production access token (single-household mode) is kept locally in `.vercel/production-access-token` (ignored by git).
+- Production runs in household mode. Its Postgres database is a Neon store and its photo copies are in a private Blob store, both connected to the Vercel project for Production only, so preview builds stay in single-household mode. The local `.env.local` uses a separate Blob store and its own `ENCRYPTION_KEY`.
+- Production migrations are run from a local terminal with Neon's unpooled connection string, before deploying code that needs them: `DATABASE_URL='<unpooled URL>' node scripts/db-migrate.mts` (calling `node` directly skips `.env.local`).
+- To go back to single-household mode, remove `DATABASE_URL` from Production and redeploy. The database is left as it is.
 
 ## Key data and flows
 
