@@ -29,23 +29,16 @@ import {
 } from '@/lib/db/households'
 import { migrate, MIGRATIONS_DIR } from '@/lib/db/migrate'
 import type { Db, HouseholdId } from '@/lib/db/sql'
-import { appMode } from '@/lib/mode'
 import { freshDb } from './helpers/pglite'
 
 const bytes = (text: string) => Buffer.from(text)
 const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv
 const HOUSEHOLD_TABLES = ['households', 'owners', 'google_grants', 'devices', 'calendars', 'photos'] as const
 
-describe('appMode', () => {
-  it('is household only when DATABASE_URL is set', () => {
-    expect(appMode(env({}))).toBe('single')
-    expect(appMode(env({ DATABASE_URL: '' }))).toBe('single')
-    expect(appMode(env({ DATABASE_URL: '   ' }))).toBe('single')
-    expect(appMode(env({ DATABASE_URL: 'postgres://localhost/simply' }))).toBe('household')
-  })
-
-  it('has no database in single-household mode', async () => {
-    await expect(getDb(env({}))).rejects.toThrow(/single-household mode/)
+describe('getDb', () => {
+  it('has no database without DATABASE_URL', async () => {
+    await expect(getDb(env({}))).rejects.toThrow(/DATABASE_URL is not set/)
+    await expect(getDb(env({ DATABASE_URL: '   ' }))).rejects.toThrow(/DATABASE_URL is not set/)
   })
 })
 
@@ -53,7 +46,7 @@ describe('migrations', { timeout: 60_000 }, () => {
   it('run on a fresh database, then do nothing the second time', async () => {
     const { db, close } = await freshDb()
     try {
-      expect(await migrate(db)).toEqual(['0001_households', '0002_device_token_rotation', '0003_rate_limits'])
+      expect(await migrate(db)).toEqual(['0001_households', '0002_device_token_rotation', '0003_rate_limits', '0004_drop_ical'])
       expect(await migrate(db)).toEqual([])
       const { rows } = await db.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY table_name",
@@ -71,6 +64,38 @@ describe('migrations', { timeout: 60_000 }, () => {
       ])
     } finally {
       await close()
+    }
+  })
+
+  it('drop iCal calendars and keep Google ones', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'migrations-'))
+    const { db, close } = await freshDb()
+    try {
+      await cp(MIGRATIONS_DIR, dir, { recursive: true })
+      await rm(join(dir, '0004_drop_ical.sql'))
+      await migrate(db, dir)
+      const { householdId } = await createHouseholdWithOwner(db, { name: 'iCal', googleSub: 'sub-ical', email: 'ical@example.com' })
+      await db.query(
+        "INSERT INTO calendars (household_id, source, google_calendar_id, display_name, position) VALUES ($1, 'google', 'g@group', 'Google', 0)",
+        [householdId],
+      )
+      await db.query(
+        "INSERT INTO calendars (household_id, source, encrypted_ical_url, display_name, position) VALUES ($1, 'ical', $2, 'iCal', 1)",
+        [householdId, bytes('ical')],
+      )
+      expect(await migrate(db)).toEqual(['0004_drop_ical'])
+      expect((await listCalendars(db, householdId)).map((c) => c.displayName)).toEqual(['Google'])
+      await expect(
+        db.query("INSERT INTO calendars (household_id, source, display_name, position) VALUES ($1, 'ical', 'Again', 2)", [householdId]),
+      ).rejects.toThrow()
+      // What the app before this migration writes still works.
+      await db.query(
+        "INSERT INTO calendars (household_id, source, google_calendar_id, display_name, position) VALUES ($1, 'google', 'h@group', 'Old app', 2)",
+        [householdId],
+      )
+    } finally {
+      await close()
+      await rm(dir, { recursive: true, force: true })
     }
   })
 
@@ -117,8 +142,7 @@ describe('household data', { timeout: 60_000 }, () => {
   /** Gives each household one of everything, tagged with its letter. */
   async function fill(id: HouseholdId, tag: string): Promise<string> {
     await saveGoogleGrant(db, id, { encryptedRefreshToken: bytes(`grant-${tag}`), scopes: [`scope-${tag}`] })
-    await addCalendar(db, id, { source: 'google', googleCalendarId: `cal-${tag}@group`, displayName: `Google ${tag}`, position: 0 })
-    await addCalendar(db, id, { source: 'ical', encryptedIcalUrl: bytes(`ical-${tag}`), displayName: `iCal ${tag}`, position: 1 })
+    await addCalendar(db, id, { googleCalendarId: `cal-${tag}@group`, displayName: `Google ${tag}`, position: 0 })
     await addPhoto(db, id, { pickerMediaId: `media-${tag}`, storageKey: `${tag}/photo.jpg`, width: 1600, height: 1200, position: 0 })
     await updateHouseholdSettings(db, id, { members: [`Member ${tag}`] })
     return (await addDevice(db, id, { name: `Tablet ${tag}`, tokenHash: bytes(`token-${tag}`) })).id
@@ -167,7 +191,7 @@ describe('household data', { timeout: 60_000 }, () => {
       expect(grant?.encryptedRefreshToken.toString()).toBe(`grant-${tag}`)
       expect(grant?.scopes).toEqual([`scope-${tag}`])
       expect((await listDevices(db, id)).map((d) => d.name)).toEqual([`Tablet ${tag}`])
-      expect((await listCalendars(db, id)).map((c) => c.displayName)).toEqual([`Google ${tag}`, `iCal ${tag}`])
+      expect((await listCalendars(db, id)).map((c) => c.displayName)).toEqual([`Google ${tag}`])
       expect((await listPhotos(db, id)).map((p) => p.storageKey)).toEqual([`${tag}/photo.jpg`])
     }
   })
@@ -194,15 +218,6 @@ describe('household data', { timeout: 60_000 }, () => {
     await expect(
       db.query('INSERT INTO owners (household_id, google_sub, email) VALUES ($1, $2, $3)', [a.householdId, 'sub-second', 'x@example.com']),
     ).rejects.toThrow(/unique/i)
-  })
-
-  it('rejects a calendar that mixes Google and iCal fields', async () => {
-    await expect(
-      db.query(
-        "INSERT INTO calendars (household_id, source, google_calendar_id, encrypted_ical_url, display_name, position) VALUES ($1, 'google', 'x', $2, 'Mixed', 2)",
-        [a.householdId, bytes('ical')],
-      ),
-    ).rejects.toThrow(/check/i)
   })
 
   it("deletes everything a household owns with it, and nothing of another's", async () => {

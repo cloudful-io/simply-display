@@ -39,7 +39,7 @@ function useLocation(fallback: ClientConfig['fallbackLocation']) {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
         setPlace(next)
       },
-      () => applyFallback('Allow location access, or set FALLBACK_LATITUDE/LONGITUDE.'),
+      () => applyFallback('Allow location access, or set a fallback location in Settings (Weather tab).'),
       { maximumAge: 60 * 60 * 1000, timeout: 15_000 },
     )
   }, [fallback])

@@ -1,5 +1,5 @@
 /**
- * A household's photos (household mode): importing what the owner picked in the Google Photos
+ * A household's photos: importing what the owner picked in the Google Photos
  * Picker as private copies, and listing them for the slideshow.
  *
  * Importing runs in small steps, each a separate request from the settings page, so no request
@@ -147,5 +147,5 @@ async function copyPhoto(db: Db, householdId: HouseholdId, store: PhotoStore, to
 
 /** The household's photos for the slideshow, served from `/api/photos/<id>`. */
 export async function slideshowPhotos(db: Db, householdId: HouseholdId): Promise<Photo[]> {
-  return (await listPhotos(db, householdId)).map((p) => ({ url: `/api/photos/${p.id}`, width: p.width, height: p.height, sized: true }))
+  return (await listPhotos(db, householdId)).map((p) => ({ url: `/api/photos/${p.id}`, width: p.width, height: p.height }))
 }

@@ -8,7 +8,6 @@ import { GoogleAccessError, withAccessToken } from '@/lib/googleCalendar'
 import { createPickerSession, isPickerSessionId, MAX_PHOTOS } from '@/lib/googlePhotos'
 import { currentHouseholdId } from '@/lib/household'
 import { householdPhotosGoogle, importStep, type ImportStep } from '@/lib/householdPhotos'
-import { appMode } from '@/lib/mode'
 import { encryptionKey } from '@/lib/crypto'
 import { blobStore, photoStoreConfigured } from '@/lib/photoStore'
 
@@ -17,7 +16,6 @@ export type PhotoActionError = { error: string; reconnect?: true }
 const RECONNECT: PhotoActionError = { error: 'Google access has stopped working. Reconnect Google Photos, then try again.', reconnect: true }
 
 async function household() {
-  if (appMode() !== 'household') redirect('/')
   const householdId = await currentHouseholdId()
   if (!householdId) redirect('/signin')
   return householdId

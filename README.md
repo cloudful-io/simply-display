@@ -1,43 +1,49 @@
 # Simply Display
 
-An always-on web page for a tablet. When idle it shows a slideshow from a Google Photos album; tap it to see the local weather and your Google Calendar. Tap outside the cards to go back to the photos; it also returns on its own after a minute without touches.
+An always-on web page for a tablet. When idle it shows a slideshow of photos picked from your Google Photos; tap it to see the local weather and your Google Calendars. Tap outside the cards to go back to the photos; it also returns on its own after a minute without touches.
 
 On the dashboard:
 
 - **Weather:** current conditions and 3 days for your town. Tap the card for hour-by-hour temperature, precipitation and wind (72 hours), or search any city.
-- **Calendar:** one or more calendars, with a colour legend; family-member badges from `@Name` tags in event descriptions (set `FAMILY_MEMBERS`); three days at a time; use the arrows or swipe to browse up to 90 days ahead. Tap an event for its time, location, guests and notes.
+- **Calendar:** the Google calendars you choose, with a colour legend; family-member badges from `@Name` tags in event descriptions; three days at a time; use the arrows or swipe to browse up to 90 days ahead. Tap an event for its time, location, guests, reminders and notes.
 
-## Setup
+## Using it
 
-1. **Photo album.** In Google Photos open the album → **Share** → **Create link** (link sharing on). Copy the `https://photos.app.goo.gl/…` link.
-2. **Calendar.** In Google Calendar on the web: **Settings** → pick the calendar → **Integrate calendar** → copy **Secret address in iCal format**. Repeat for each calendar you want; join them with commas.
-3. **Access token.** Make a long random string, e.g. `openssl rand -hex 24`. The app refuses tokens under 24 characters.
-4. Copy `.env.example` to `.env.local` and fill it in (or set the same variables on your host).
+1. Open [display.cloudful.io](https://display.cloudful.io/signin) on your phone or computer and sign in with Google. The first sign-in creates your household.
+2. In **Settings**, connect Google Calendar and choose up to 6 calendars, add family members, connect Google Photos and pick photos, and set your weather units and a fallback location.
+3. On the tablet, open `display.cloudful.io`. It shows a pairing code and a QR code: scan it with your phone (or open **Pair a tablet** from your account page), approve the code and name the tablet.
+
+Manage tablets on the **Devices** page. Deleting the household (Settings → Household) removes its data and asks Google to revoke the app's access.
+
+## Running it yourself
+
+The app needs Postgres, a Google OAuth client with the Google Calendar API and the Google Photos Picker API enabled, and a private Vercel Blob store for photo copies. Copy `.env.example` to `.env.local` and fill it in, then:
 
 ```bash
 npm install
 ```
 
 ```bash
+npm run db:migrate
+```
+
+```bash
 npm run dev
 ```
 
-## Deploy (Vercel)
-
-1. Push this repository to GitHub and import it in Vercel.
-2. Add the environment variables from `.env.example` (at least `ACCESS_TOKEN`, `GOOGLE_PHOTOS_ALBUM_URL`, `GOOGLE_CALENDAR_ICS_URLS`).
-3. Deploy, open the site on the tablet, enter the access token once.
+See [`docs/development.md`](docs/development.md) for local setup and [`docs/system-architecture.md`](docs/system-architecture.md) for configuration and deployment on Vercel.
 
 ## On the tablet
 
-- Allow location access when asked (or set `FALLBACK_LATITUDE`/`FALLBACK_LONGITUDE`).
+- Allow location access when asked (or set a fallback location in Settings → Weather).
 - Add it to the home screen ("Add to Home Screen") for a full-screen app.
 - Turn off auto-lock / screen timeout, and keep the tablet on power. The page also requests a screen wake lock where supported.
 - For a dedicated kiosk: iPad **Guided Access**, or an Android kiosk browser such as Fully Kiosk.
 
 ## Limits
 
-- Google no longer lets apps read your albums through its API, so the app reads the public share page. Google could change that page and break the slideshow; anyone with the album link can see the photos. Only about the first 300 photos of a large album are used.
-- The secret calendar address gives read access to that calendar: keep it private and reset it in Google Calendar settings if it leaks.
+- Photos are the ones you pick in Google's Photos Picker. Changes made later in Google Photos don't reach the display; pick again to update it.
+- Only Google calendars are shown. A calendar from elsewhere (Apple iCloud, Outlook) can be subscribed to in Google Calendar and then chosen.
+- Until Google approves the app, only accounts on its test-user list can sign in, and Google access has to be reconnected every 7 days.
 
 See `docs/` for requirements and architecture.

@@ -1,12 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { connection } from 'next/server'
-import { notFound, redirect } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { signOut } from '@/auth'
 import { getDb } from '@/lib/db/client'
 import { getHousehold, getOwner } from '@/lib/db/households'
 import { currentHouseholdId } from '@/lib/household'
-import { appMode } from '@/lib/mode'
 
 export const metadata: Metadata = { title: 'Your household · Simply Display' }
 
@@ -14,7 +13,6 @@ export const metadata: Metadata = { title: 'Your household · Simply Display' }
 export default async function AccountPage() {
   // The mode comes from the server's environment at request time, not at build time.
   await connection()
-  if (appMode() !== 'household') notFound()
   const householdId = await currentHouseholdId()
   if (!householdId) redirect('/signin')
 

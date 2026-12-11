@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { getDb } from '@/lib/db/client'
 import { getHousehold, listDevices } from '@/lib/db/households'
 import { currentHouseholdId } from '@/lib/household'
-import { appMode } from '@/lib/mode'
 import DeviceItem from './DeviceItem'
 
 export const metadata: Metadata = { title: 'Devices · Simply Display' }
@@ -13,7 +12,6 @@ export const metadata: Metadata = { title: 'Devices · Simply Display' }
 /** The household's paired tablets, with rename and remove. Removed tablets aren't listed. */
 export default async function DevicesPage() {
   await connection()
-  if (appMode() !== 'household') notFound()
   const householdId = await currentHouseholdId()
   if (!householdId) redirect('/signin')
   const db = await getDb()

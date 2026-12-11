@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getDb } from '@/lib/db/client'
 import { claimPairing, pairingStatus, type PairingStatus } from '@/lib/db/pairing'
 import { deviceCookie } from '@/lib/deviceToken'
-import { appMode } from '@/lib/mode'
 import { normalizePairingCode, PAIR_COOKIE } from '@/lib/pairing'
 import { hashPairingNonce, isPairingNonce } from '@/lib/pairingSecrets'
 import { checkLimits, clientIp, LIMITS, postgresStore, tooManyRequests } from '@/lib/rateLimit'
@@ -15,7 +14,6 @@ export const dynamic = 'force-dynamic'
  * Once approved, this response carries the tablet's device token, and the code is used up.
  */
 export async function POST(request: NextRequest) {
-  if (appMode() !== 'household') return new NextResponse('Not found', { status: 404 })
   const nonce = request.cookies.get(PAIR_COOKIE)?.value
   const body: unknown = await request.json().catch(() => null)
   const raw = body && typeof body === 'object' && 'code' in body && typeof body.code === 'string' ? body.code : ''

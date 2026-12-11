@@ -1,19 +1,11 @@
 import type { NextRequest } from 'next/server'
-import { AUTH_COOKIE, authMode, isValidCookie } from '@/lib/auth'
 import { getDb } from '@/lib/db/client'
 import { authenticateDevice, type DeviceRequest } from '@/lib/db/entry'
 import { DEVICE_COOKIE, deviceCookie, isDeviceToken } from '@/lib/deviceToken'
-import { householdConfigProblem, householdGate, singleHouseholdGate, type GateDecision } from '@/lib/gate'
+import { householdConfigProblem, householdGate, type GateDecision } from '@/lib/gate'
 import { ownerHouseholdId, respond } from '@/lib/gateResponse'
-import { appMode } from '@/lib/mode'
 
 export async function proxy(request: NextRequest) {
-  if (appMode() === 'single') {
-    const mode = authMode()
-    const tokenValid = mode === 'locked' && (await isValidCookie(request.cookies.get(AUTH_COOKIE)?.value, process.env.ACCESS_TOKEN!))
-    return respond(request, singleHouseholdGate({ pathname: request.nextUrl.pathname, authMode: mode, tokenValid }))
-  }
-
   const { decision, device, staleDevice } = await household(request)
   const response = respond(request, decision)
   // A rotated token goes back with this response; a token that no longer works is cleared, so the
@@ -52,7 +44,7 @@ async function household(request: NextRequest): Promise<{ decision: GateDecision
 }
 
 export const config = {
-  // Every request except Next.js build assets; public pages are listed exactly in src/lib/gate.ts and src/lib/auth.ts.
+  // Every request except Next.js build assets; public pages are listed exactly in src/lib/gate.ts.
   // _vercel/: Vercel's own paths (Web Analytics' script and endpoint), answered by Vercel, not the app.
   matcher: ['/((?!_next/static/|_next/image|_vercel/).*)'],
 }

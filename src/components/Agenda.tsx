@@ -40,7 +40,7 @@ interface Props {
   session: number
   /** True for the tap that woke the dashboard, which must not also open an event. */
   isWakingTap: () => boolean
-  /** FAMILY_MEMBERS, for badges on tagged events. */
+  /** The household's family members, for badges on tagged events. */
   members: MemberBadge[]
 }
 

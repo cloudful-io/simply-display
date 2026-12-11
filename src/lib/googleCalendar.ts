@@ -1,5 +1,5 @@
 /**
- * The Google Calendar API, for household mode: refreshing the owner's access token, listing their
+ * The Google Calendar API: refreshing the owner's access token, listing their
  * calendars, fetching events (recurring events expanded by Google) and mapping them to
  * `CalendarEvent`. Responses are cached per household for about a minute, so several tablets
  * refreshing at once cost one request per calendar.
@@ -24,7 +24,7 @@ type Fetch = typeof fetch
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 const API = 'https://www.googleapis.com/calendar/v3'
-/** Like the iCal feeds: a stalled request counts as failed after this long. */
+/** A stalled request counts as failed after this long. */
 const REQUEST_TIMEOUT_MS = 10_000
 
 // ---------- Access tokens ----------

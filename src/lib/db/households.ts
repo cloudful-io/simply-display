@@ -33,15 +33,16 @@ export interface Device {
   revokedAt: Date | null
 }
 
-export type CalendarInput =
-  | { source: 'google'; googleCalendarId: string; displayName: string; position: number }
-  | { source: 'ical'; encryptedIcalUrl: Uint8Array; displayName: string; position: number }
+export interface CalendarInput {
+  googleCalendarId: string
+  displayName: string
+  position: number
+}
 
+/** One of the household's chosen Google calendars. */
 export interface Calendar {
   id: string
-  source: 'google' | 'ical'
-  /** Set for Google calendars. The iCal address stays encrypted in the database and isn't returned here. */
-  googleCalendarId: string | null
+  googleCalendarId: string
   displayName: string
   position: number
 }
@@ -190,18 +191,16 @@ export async function revokeDevice(db: Db, householdId: HouseholdId, deviceId: s
 
 interface CalendarRow {
   id: string
-  source: 'google' | 'ical'
-  google_calendar_id: string | null
+  google_calendar_id: string
   display_name: string
   position: number
 }
 
-const CALENDAR_COLUMNS = 'id, source, google_calendar_id, display_name, position'
+const CALENDAR_COLUMNS = 'id, google_calendar_id, display_name, position'
 
 function toCalendar(row: CalendarRow): Calendar {
   return {
     id: row.id,
-    source: row.source,
     googleCalendarId: row.google_calendar_id,
     displayName: row.display_name,
     position: row.position,
@@ -218,31 +217,24 @@ export async function listCalendars(db: Db, householdId: HouseholdId): Promise<C
 
 export async function addCalendar(db: Db, householdId: HouseholdId, calendar: CalendarInput): Promise<Calendar> {
   const { rows } = await db.query<CalendarRow>(
-    `INSERT INTO calendars (household_id, source, google_calendar_id, encrypted_ical_url, display_name, position)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${CALENDAR_COLUMNS}`,
-    [
-      householdId,
-      calendar.source,
-      calendar.source === 'google' ? calendar.googleCalendarId : null,
-      calendar.source === 'ical' ? calendar.encryptedIcalUrl : null,
-      calendar.displayName,
-      calendar.position,
-    ],
+    `INSERT INTO calendars (household_id, google_calendar_id, display_name, position)
+     VALUES ($1, $2, $3, $4) RETURNING ${CALENDAR_COLUMNS}`,
+    [householdId, calendar.googleCalendarId, calendar.displayName, calendar.position],
   )
   return toCalendar(rows[0])
 }
 
-/** The household's Google calendars become exactly these, in this order (position 0 first). iCal rows are left alone. */
+/** The household's calendars become exactly these, in this order (position 0 first). */
 export async function replaceGoogleCalendars(
   db: Db,
   householdId: HouseholdId,
   calendars: { googleCalendarId: string; displayName: string }[],
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    await tx.query(`DELETE FROM calendars WHERE household_id = $1 AND source = 'google'`, [householdId])
+    await tx.query(`DELETE FROM calendars WHERE household_id = $1`, [householdId])
     for (const [position, c] of calendars.entries()) {
       await tx.query(
-        `INSERT INTO calendars (household_id, source, google_calendar_id, display_name, position) VALUES ($1, 'google', $2, $3, $4)`,
+        `INSERT INTO calendars (household_id, google_calendar_id, display_name, position) VALUES ($1, $2, $3, $4)`,
         [householdId, c.googleCalendarId, c.displayName, position],
       )
     }

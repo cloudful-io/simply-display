@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'The terms for using Simply Display.',
 }
 
-const LAST_UPDATED = 'December 9, 2026'
+const LAST_UPDATED = 'December 10, 2026'
 const CONTACT_EMAIL = 'support@cloudful.io'
 
 export default function TermsPage() {
@@ -34,8 +34,7 @@ export default function TermsPage() {
         <ul>
           <li>The household owner must be an adult and is responsible for the household’s account and tablets.</li>
           <li>
-            You are responsible for the content you connect: the calendars, iCal addresses, photos and shared-album
-            links you add. Only connect content you have the right to show.
+            You are responsible for the content you connect: the calendars and photos you add. Only connect content you have the right to show.
           </li>
           <li>You keep all rights to your content. You let us store and display it only to provide the service.</li>
           <li>Keep your Google account secure, and remove any tablet you no longer control.</li>
@@ -58,8 +57,8 @@ export default function TermsPage() {
 
         <h2>Deleting your data</h2>
         <p>
-          You can delete your household at any time. That removes its devices, settings, stored Google tokens, iCal
-          addresses and photo copies. See the <Link href="/privacy">privacy policy</Link> for details.
+          You can delete your household at any time. That removes its devices, settings, stored Google tokens and photo
+          copies. See the <Link href="/privacy">privacy policy</Link> for details.
         </p>
 
         <h2>Changes to these terms</h2>

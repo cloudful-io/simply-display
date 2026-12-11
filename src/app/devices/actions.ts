@@ -6,7 +6,6 @@ import { getDb } from '@/lib/db/client'
 import { renameDevice, revokeDevice } from '@/lib/db/households'
 import { checkDeviceName } from '@/lib/devices'
 import { currentHouseholdId } from '@/lib/household'
-import { appMode } from '@/lib/mode'
 
 export interface RenameState {
   name: string
@@ -16,7 +15,6 @@ export interface RenameState {
 
 /** The signed-in owner's household; the proxy only lets owners reach these actions. */
 async function household() {
-  if (appMode() !== 'household') redirect('/')
   const householdId = await currentHouseholdId()
   if (!householdId) redirect('/signin')
   return householdId

@@ -1,4 +1,4 @@
-/** The Photos part of the settings page (household mode). */
+/** The Photos part of the settings page. */
 import { encryptionKey, ENCRYPTION_KEY_PROBLEM } from './crypto'
 import { listPhotos } from './db/households'
 import type { Db, HouseholdId } from './db/sql'

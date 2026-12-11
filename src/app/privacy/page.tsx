@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'How Simply Display handles household data and Google user data.',
 }
 
-const LAST_UPDATED = 'December 9, 2026'
+const LAST_UPDATED = 'December 10, 2026'
 const CONTACT_EMAIL = 'support@cloudful.io'
 
 export default function PrivacyPage() {
@@ -51,14 +51,6 @@ export default function PrivacyPage() {
         <h2>Other data we keep</h2>
         <ul>
           <li>
-            <strong>Secret iCal addresses</strong> (optional), if you add calendars from outside Google such as Apple
-            iCloud or Outlook.
-          </li>
-          <li>
-            <strong>A public shared-album link</strong> (optional), if you choose to show a Google Photos shared
-            album.
-          </li>
-          <li>
             <strong>Household settings:</strong> family member names and nicknames (used as tags on calendar events),
             temperature unit, fallback location, and idle and slide timing.
           </li>
@@ -75,7 +67,7 @@ export default function PrivacyPage() {
             household. Only your household’s paired tablets and your signed-in account can load them.
           </li>
           <li>
-            Google access tokens (refresh tokens) and secret iCal addresses are encrypted at rest, with a key kept
+            Google access tokens (refresh tokens) and photo copies are encrypted at rest, with a key kept
             outside the database.
           </li>
           <li>Device tokens and pairing codes are stored only as one-way hashes.</li>
@@ -87,7 +79,7 @@ export default function PrivacyPage() {
           <li>We keep your data for as long as your household exists.</li>
           <li>
             You can delete your household at any time on the Settings page (Household tab). That deletes its devices,
-            settings, calendars, stored Google tokens, iCal addresses and photo copies, and asks Google to revoke the
+            settings, calendars, stored Google tokens and photo copies, and asks Google to revoke the
             access you gave Simply Display. Its tablets go back to the pairing screen.
           </li>
           <li>

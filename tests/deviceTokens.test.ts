@@ -195,14 +195,13 @@ describe('the proxy with device tokens', () => {
     vi.stubEnv('AUTH_SECRET', SECRET)
     vi.stubEnv('GOOGLE_CLIENT_ID', 'id')
     vi.stubEnv('GOOGLE_CLIENT_SECRET', 'secret')
-    vi.stubEnv('ACCESS_TOKEN', '')
   })
   afterEach(() => {
     vi.unstubAllEnvs()
     requestHeaders = new Headers()
   })
 
-  it('lets a paired tablet in with no ACCESS_TOKEN, and sends a removed one back to pairing', async () => {
+  it('lets a paired tablet in, and sends a removed one back to pairing', async () => {
     const household = await aHousehold()
     const tablet = await aPairedTablet(household)
     for (const path of ['/', '/api/calendar', '/api/photos']) {
