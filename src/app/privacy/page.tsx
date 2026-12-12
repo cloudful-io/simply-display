@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'How Simply Display handles household data and Google user data.',
 }
 
-const LAST_UPDATED = 'December 10, 2026'
+const LAST_UPDATED = 'December 12, 2026'
 const CONTACT_EMAIL = 'support@cloudful.io'
 
 export default function PrivacyPage() {
@@ -15,11 +15,6 @@ export default function PrivacyPage() {
       <article>
         <h1>Privacy policy</h1>
         <p className="legal-meta">Simply Display · Last updated {LAST_UPDATED}</p>
-        <p className="legal-draft">
-          Draft: this policy is pending legal review. It describes Simply Display with household accounts, which is
-          still being built; it will be finalised before Google sign-in is offered to the public.
-        </p>
-
         <p>
           Simply Display turns a tablet into an always-on photo frame with the time, the weather and your household’s
           calendars. This policy explains what data it uses, why, where it is kept and how to delete it.
@@ -61,14 +56,23 @@ export default function PrivacyPage() {
 
         <h2>Where it is stored and how it is protected</h2>
         <ul>
-          <li>The service is hosted on Vercel. Household data is kept in a Postgres database.</li>
           <li>
-            Screen-sized copies of the photos you pick are kept in private Vercel Blob storage, in a folder for your
-            household. Only your household’s paired tablets and your signed-in account can load them.
+            The service is hosted on Vercel. Household data, including your settings, devices and the encrypted
+            Google tokens, is kept in a Postgres database run by Neon.
           </li>
           <li>
-            Google access tokens (refresh tokens) and photo copies are encrypted at rest, with a key kept
-            outside the database.
+            Vercel, Neon and the photo storage below are all in the United States. If you use Simply Display from
+            outside the US, your data is transferred to and processed there.
+          </li>
+          <li>
+            Screen-sized copies of the photos you pick are kept in private Vercel Blob storage, in a folder for your
+            household. Each copy is encrypted (AES-256-GCM) before it is uploaded, so Vercel Blob holds only encrypted
+            files, never the photos themselves. Simply Display decrypts a photo only to send it to your household’s
+            paired tablets or your signed-in account.
+          </li>
+          <li>
+            Google access tokens (refresh tokens) are encrypted the same way before they are stored in the database.
+            The encryption key is kept outside both the database and the photo storage.
           </li>
           <li>Device tokens and pairing codes are stored only as one-way hashes.</li>
           <li>All traffic uses HTTPS. Every request is limited to the data of one household.</li>
@@ -98,8 +102,8 @@ export default function PrivacyPage() {
           <li>We don’t sell your data, and we don’t use it for advertising.</li>
           <li>
             We share it only with the service providers that run Simply Display for us: Vercel (hosting, photo
-            storage, error logs and page-view counts) and the database host. They process it on our behalf and for no
-            other purpose.
+            storage, error logs and page-view counts) and Neon (the database). They process it on our behalf and for
+            no other purpose.
           </li>
           <li>
             Page views are counted with Vercel Web Analytics, which uses no cookies and doesn’t identify you. It records
@@ -131,7 +135,7 @@ export default function PrivacyPage() {
             to comply with the law.
           </li>
           <li>
-            We don’t use it, or transfer it, for advertising, including personalised or retargeted ads, and we don’t
+            We don’t use it, or transfer it, for advertising, including personalized or retargeted ads, and we don’t
             use it to determine credit-worthiness or for lending.
           </li>
           <li>

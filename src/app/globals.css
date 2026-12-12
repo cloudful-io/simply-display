@@ -292,7 +292,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .legal li { margin-bottom: 6px; }
 .legal a { color: #93c5fd; }
 .legal .legal-meta { color: var(--muted); }
-.legal .legal-draft { border: 1px solid #fbbf24; color: #fbbf24; border-radius: 12px; padding: 10px 14px; }
 .legal .legal-nav { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); }
 
 /* Hide slideshow overlays behind the dashboard so they don't show through. */
