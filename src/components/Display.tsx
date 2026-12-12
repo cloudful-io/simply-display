@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ClientConfig } from '@/lib/config'
-import type { CitySearchResult } from '@/lib/weather'
+import type { CitySearchResult, CurrentWeather } from '@/lib/weather'
 import Slideshow from './Slideshow'
 import Dashboard from './Dashboard'
 import { useWakeLock } from './hooks'
@@ -13,6 +13,8 @@ export default function Display({ config }: { config: ClientConfig }) {
   const [mode, setMode] = useState<Mode>('photos')
   // A city searched on the dashboard is temporary: going back to photos returns to the tablet's location.
   const [weatherCity, setWeatherCity] = useState<CitySearchResult | null>(null)
+  // The weather card's reading for the tablet's own location, shown on the slideshow too.
+  const [localWeather, setLocalWeather] = useState<CurrentWeather | null>(null)
   // Bumped on every return to photos so pop-ups opened on the dashboard don't reappear next time.
   const [session, setSession] = useState(0)
   const idleTimer = useRef<number | undefined>(undefined)
@@ -52,7 +54,7 @@ export default function Display({ config }: { config: ClientConfig }) {
 
   return (
     <main className="display" data-mode={mode}>
-      <Slideshow slideSeconds={config.slideSeconds} />
+      <Slideshow slideSeconds={config.slideSeconds} weather={localWeather} />
       <Dashboard
         config={config}
         visible={mode === 'dashboard'}
@@ -61,6 +63,7 @@ export default function Display({ config }: { config: ClientConfig }) {
         onWeatherCityChange={setWeatherCity}
         session={session}
         isWakingTap={isWakingTap}
+        onLocalWeather={setLocalWeather}
       />
     </main>
   )

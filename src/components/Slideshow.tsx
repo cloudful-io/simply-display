@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Photo } from '@/lib/photos'
+import { describeWeatherCode, type CurrentWeather } from '@/lib/weather'
 import { getJson, useNow, usePolling } from './hooks'
 
 const loadPhotos = () => getJson<{ photos: Photo[] }>('/api/photos').then((r) => r.photos)
@@ -20,7 +21,13 @@ interface Layer {
   url: string
 }
 
-export default function Slideshow({ slideSeconds }: { slideSeconds: number }) {
+interface Props {
+  slideSeconds: number
+  /** The current weather at the tablet's location, once the dashboard's weather card has loaded it. */
+  weather: CurrentWeather | null
+}
+
+export default function Slideshow({ slideSeconds, weather }: Props) {
   const { data: photos, error } = usePolling(loadPhotos, 60 * 60 * 1000)
   const [layers, setLayers] = useState<Layer[]>([])
   const queue = useRef<Photo[]>([])
@@ -69,10 +76,23 @@ export default function Slideshow({ slideSeconds }: { slideSeconds: number }) {
         </div>
       ))}
       {layers.length === 0 && error ? <p className="slideshow-error">Photos unavailable: {error}</p> : null}
+      {weather ? <WeatherChip weather={weather} /> : null}
       <div className="slide-clock">
         <span className="slide-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
         <span className="slide-date">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</span>
       </div>
     </section>
+  )
+}
+
+/** The current weather icon and temperature, in the top-right corner. */
+function WeatherChip({ weather }: { weather: CurrentWeather }) {
+  const info = describeWeatherCode(weather.code, weather.isDay)
+  const temperature = `${Math.round(weather.temperature)}°`
+  return (
+    <div className="slide-weather" role="img" aria-label={`${temperature}, ${info.label}`}>
+      <span aria-hidden>{info.icon}</span>
+      <span aria-hidden>{temperature}</span>
+    </div>
   )
 }
