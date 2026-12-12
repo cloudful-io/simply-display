@@ -29,6 +29,7 @@ describe('household gate', () => {
     })
     expect(gate('/account')).toEqual({ action: 'redirect', to: '/signin' })
     expect(gate('/api/calendar')).toEqual({ action: 'unauthorized' })
+    expect(gate('/api/lists')).toEqual({ action: 'unauthorized' })
     expect(gate('/api/authx')).toEqual({ action: 'unauthorized' })
     expect(gate('/signinx')).toEqual({ action: 'redirect', to: '/signin' })
   })

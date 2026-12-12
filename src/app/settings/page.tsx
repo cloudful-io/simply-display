@@ -9,10 +9,13 @@ import { loadCalendarSettings, type CalendarSettings } from '@/lib/calendarSetti
 import { ENCRYPTION_KEY_PROBLEM } from '@/lib/crypto'
 import { settingsFromStored, settingsToForm } from '@/lib/settings'
 import { loadPhotoSettings, type PhotoSettings } from '@/lib/photoSettings'
+import { loadTaskListSettings, type TaskListSettings } from '@/lib/taskListSettings'
 import { connectCalendars } from './calendarActions'
 import CalendarPicker from './CalendarPicker'
 import { connectPhotos } from './photoActions'
 import PhotoPicker from './PhotoPicker'
+import { connectTasks } from './taskListActions'
+import TaskListPicker from './TaskListPicker'
 import DeleteHousehold from './DeleteHousehold'
 import SettingsForm from './SettingsForm'
 import SettingsTabs from './SettingsTabs'
@@ -29,7 +32,11 @@ export default async function SettingsPage() {
   const household = await getHousehold(db, householdId)
   if (!household) redirect('/account')
   const form = settingsToForm(settingsFromStored(household.settings))
-  const [calendars, photos] = await Promise.all([loadCalendarSettings(db, householdId), loadPhotoSettings(db, householdId)])
+  const [calendars, lists, photos] = await Promise.all([
+    loadCalendarSettings(db, householdId),
+    loadTaskListSettings(db, householdId),
+    loadPhotoSettings(db, householdId),
+  ])
 
   return (
     <div className="brand-page">
@@ -54,6 +61,12 @@ export default async function SettingsPage() {
                 ),
               },
               {
+                id: 'lists',
+                label: 'Lists',
+                alert: lists.status === 'reconnect' || (lists.status === 'connected' && lists.missing.length > 0),
+                content: <Lists settings={lists} />,
+              },
+              {
                 id: 'photos',
                 label: 'Photos',
                 alert: photos.status === 'misconfigured',
@@ -74,9 +87,9 @@ export default async function SettingsPage() {
   )
 }
 
-function ConnectButton({ label }: { label: string }) {
+function ConnectButton({ label, action = connectCalendars }: { label: string; action?: () => Promise<void> }) {
   return (
-    <form action={connectCalendars}>
+    <form action={action}>
       <button type="submit">{label}</button>
     </form>
   )
@@ -119,6 +132,53 @@ function Calendars({ settings }: { settings: CalendarSettings }) {
             </p>
           ) : null}
           <CalendarPicker choices={settings.choices} chosen={settings.chosen} />
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Connecting Google Tasks and choosing which lists the display shows. */
+function Lists({ settings }: { settings: TaskListSettings }) {
+  const savedList = (names: string[]) =>
+    names.length ? <p className="settings-help">Showing now: {names.join(', ')}.</p> : null
+  return (
+    <div className="settings-section">
+      {settings.status === 'misconfigured' ? (
+        <p className="settings-error">Lists can’t be connected yet: {ENCRYPTION_KEY_PROBLEM}</p>
+      ) : settings.status === 'not-connected' ? (
+        <>
+          <p className="settings-help">
+            Show your Google Tasks lists, such as a shopping list or chores, on the display. Add and edit them in Google Tasks on
+            your phone. Google will ask you to allow access to your tasks; the display only ever reads your chosen lists and marks
+            items done, and never adds, edits or deletes tasks.
+          </p>
+          <ConnectButton label="Connect Google Tasks" action={connectTasks} />
+        </>
+      ) : settings.status === 'reconnect' ? (
+        <>
+          <p className="settings-error">
+            Google access to your tasks has stopped working, so the display can’t update its lists. Tablets keep showing what they
+            last loaded.
+          </p>
+          {savedList(settings.chosen)}
+          <ConnectButton label="Reconnect Google" action={connectTasks} />
+        </>
+      ) : settings.status === 'unavailable' ? (
+        <>
+          <p className="settings-error">Couldn’t reach Google just now. Reload the page to choose lists.</p>
+          {savedList(settings.chosen)}
+        </>
+      ) : (
+        <>
+          {settings.missing.length ? (
+            <p className="settings-error">No longer in your Google account, and removed when you save: {settings.missing.join(', ')}.</p>
+          ) : null}
+          {settings.choices.length ? (
+            <TaskListPicker choices={settings.choices} chosen={settings.chosen} />
+          ) : (
+            <p className="settings-help">You have no Google Tasks lists yet. Create one in Google Tasks, then reload this page.</p>
+          )}
         </>
       )}
     </div>

@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         <p className="legal-meta">Simply Display · Last updated {LAST_UPDATED}</p>
         <p>
           Simply Display turns a tablet into an always-on photo frame with the time, the weather and your household’s
-          calendars. This policy explains what data it uses, why, where it is kept and how to delete it.
+          calendars and lists. This policy explains what data it uses, why, where it is kept and how to delete it.
         </p>
 
         <h2>Who signs in</h2>
@@ -38,6 +38,13 @@ export default function PrivacyPage() {
             change or delete anything in your Google Calendar.
           </li>
           <li>
+            <strong>Your Google Tasks lists:</strong> the names of your task lists, so you can choose which to show,
+            and the open tasks on the lists you choose (title, notes, due date and sub-tasks), so the tablet can show
+            them. When someone ticks off an item on the display, we mark that task completed in Google Tasks, or not
+            completed again if they undo it. That is the only change we make: we never create, edit or delete your
+            tasks.
+          </li>
+          <li>
             <strong>Photos you pick</strong> in the Google Photos Picker, to show in the slideshow. We only see the
             photos you choose there, not the rest of your library or albums.
           </li>
@@ -46,8 +53,11 @@ export default function PrivacyPage() {
         <h2>Other data we keep</h2>
         <ul>
           <li>
-            <strong>Household settings:</strong> family member names and nicknames (used as tags on calendar events),
+            <strong>Household settings:</strong> family member names and nicknames (used as tags on calendar events and tasks),
             temperature unit, fallback location, and idle and slide timing.
+          </li>
+          <li>
+            <strong>Your choices:</strong> which calendars and task lists to show, in what order, with their names.
           </li>
           <li>
             <strong>Devices:</strong> each tablet’s name, when it was paired and when it was last seen.
@@ -74,6 +84,10 @@ export default function PrivacyPage() {
             Google access tokens (refresh tokens) are encrypted the same way before they are stored in the database.
             The encryption key is kept outside both the database and the photo storage.
           </li>
+          <li>
+            Calendar events and tasks aren’t stored. The server reads them from Google when your tablets refresh and
+            keeps them in memory for about a minute, so several tablets share one request.
+          </li>
           <li>Device tokens and pairing codes are stored only as one-way hashes.</li>
           <li>All traffic uses HTTPS. Every request is limited to the data of one household.</li>
         </ul>
@@ -83,7 +97,7 @@ export default function PrivacyPage() {
           <li>We keep your data for as long as your household exists.</li>
           <li>
             You can delete your household at any time on the Settings page (Household tab). That deletes its devices,
-            settings, calendars, stored Google tokens and photo copies, and asks Google to revoke the
+            settings, chosen calendars and lists, stored Google tokens and photo copies, and asks Google to revoke the
             access you gave Simply Display. Its tablets go back to the pairing screen.
           </li>
           <li>
@@ -111,8 +125,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             Weather and place names come from Open-Meteo and BigDataCloud. The tablet asks them directly using its
-            approximate location (or your fallback location). No account data, calendar data or photos are sent to
-            them.
+            approximate location (or your fallback location). No account data, calendar data, tasks or photos are sent
+            to them.
           </li>
           <li>We may disclose data if the law requires it.</li>
         </ul>
@@ -128,7 +142,7 @@ export default function PrivacyPage() {
         <ul>
           <li>
             We use Google user data only to provide the display features you see: signing you in and
-            showing your calendars and picked photos.
+            showing your calendars, task lists and picked photos, and marking a task done when someone ticks it off.
           </li>
           <li>
             We don’t transfer it to anyone except as needed to provide those features, to keep the service secure, or
@@ -148,8 +162,8 @@ export default function PrivacyPage() {
         <h2>Children</h2>
         <p>
           Simply Display is not directed at children, and only an adult owner signs in. The owner may add children’s
-          names or nicknames as family members, which appear as tags on calendar events on the household’s own
-          tablets.
+          names or nicknames as family members, which appear as tags on calendar events and tasks on the household’s
+          own tablets.
         </p>
 
         <h2>Changes to this policy</h2>

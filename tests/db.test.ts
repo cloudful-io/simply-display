@@ -22,7 +22,9 @@ import {
   listCalendars,
   listDevices,
   listPhotos,
+  listTaskLists,
   renameDevice,
+  replaceTaskLists,
   revokeDevice,
   saveGoogleGrant,
   updateHouseholdSettings,
@@ -33,7 +35,7 @@ import { freshDb } from './helpers/pglite'
 
 const bytes = (text: string) => Buffer.from(text)
 const env = (vars: Record<string, string>) => vars as unknown as NodeJS.ProcessEnv
-const HOUSEHOLD_TABLES = ['households', 'owners', 'google_grants', 'devices', 'calendars', 'photos'] as const
+const HOUSEHOLD_TABLES = ['households', 'owners', 'google_grants', 'devices', 'calendars', 'task_lists', 'photos'] as const
 
 describe('getDb', () => {
   it('has no database without DATABASE_URL', async () => {
@@ -46,7 +48,7 @@ describe('migrations', { timeout: 60_000 }, () => {
   it('run on a fresh database, then do nothing the second time', async () => {
     const { db, close } = await freshDb()
     try {
-      expect(await migrate(db)).toEqual(['0001_households', '0002_device_token_rotation', '0003_rate_limits', '0004_drop_ical'])
+      expect(await migrate(db)).toEqual(['0001_households', '0002_device_token_rotation', '0003_rate_limits', '0004_drop_ical', '0005_task_lists'])
       expect(await migrate(db)).toEqual([])
       const { rows } = await db.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY table_name",
@@ -61,6 +63,7 @@ describe('migrations', { timeout: 60_000 }, () => {
         'photos',
         'rate_limits',
         'schema_migrations',
+        'task_lists',
       ])
     } finally {
       await close()
@@ -73,6 +76,7 @@ describe('migrations', { timeout: 60_000 }, () => {
     try {
       await cp(MIGRATIONS_DIR, dir, { recursive: true })
       await rm(join(dir, '0004_drop_ical.sql'))
+      await rm(join(dir, '0005_task_lists.sql'))
       await migrate(db, dir)
       const { householdId } = await createHouseholdWithOwner(db, { name: 'iCal', googleSub: 'sub-ical', email: 'ical@example.com' })
       await db.query(
@@ -83,7 +87,7 @@ describe('migrations', { timeout: 60_000 }, () => {
         "INSERT INTO calendars (household_id, source, encrypted_ical_url, display_name, position) VALUES ($1, 'ical', $2, 'iCal', 1)",
         [householdId, bytes('ical')],
       )
-      expect(await migrate(db)).toEqual(['0004_drop_ical'])
+      expect(await migrate(db)).toEqual(['0004_drop_ical', '0005_task_lists'])
       expect((await listCalendars(db, householdId)).map((c) => c.displayName)).toEqual(['Google'])
       await expect(
         db.query("INSERT INTO calendars (household_id, source, display_name, position) VALUES ($1, 'ical', 'Again', 2)", [householdId]),
@@ -143,6 +147,7 @@ describe('household data', { timeout: 60_000 }, () => {
   async function fill(id: HouseholdId, tag: string): Promise<string> {
     await saveGoogleGrant(db, id, { encryptedRefreshToken: bytes(`grant-${tag}`), scopes: [`scope-${tag}`] })
     await addCalendar(db, id, { googleCalendarId: `cal-${tag}@group`, displayName: `Google ${tag}`, position: 0 })
+    await replaceTaskLists(db, id, [{ googleTaskListId: `list-${tag}`, displayName: `Shopping ${tag}` }])
     await addPhoto(db, id, { pickerMediaId: `media-${tag}`, storageKey: `${tag}/photo.jpg`, width: 1600, height: 1200, position: 0 })
     await updateHouseholdSettings(db, id, { members: [`Member ${tag}`] })
     return (await addDevice(db, id, { name: `Tablet ${tag}`, tokenHash: bytes(`token-${tag}`) })).id
@@ -193,7 +198,30 @@ describe('household data', { timeout: 60_000 }, () => {
       expect((await listDevices(db, id)).map((d) => d.name)).toEqual([`Tablet ${tag}`])
       expect((await listCalendars(db, id)).map((c) => c.displayName)).toEqual([`Google ${tag}`])
       expect((await listPhotos(db, id)).map((p) => p.storageKey)).toEqual([`${tag}/photo.jpg`])
+      expect((await listTaskLists(db, id)).map((l) => l.displayName)).toEqual([`Shopping ${tag}`])
     }
+  })
+
+  it('replaces task lists in the chosen order, for one household only', async () => {
+    const id = a.householdId
+    await replaceTaskLists(db, id, [
+      { googleTaskListId: 'list-2', displayName: 'Chores' },
+      { googleTaskListId: 'list-1', displayName: 'Shopping' },
+    ])
+    expect((await listTaskLists(db, id)).map((l) => [l.googleTaskListId, l.displayName, l.position])).toEqual([
+      ['list-2', 'Chores', 0],
+      ['list-1', 'Shopping', 1],
+    ])
+    expect((await listTaskLists(db, b.householdId)).map((l) => l.displayName)).toEqual(['Shopping B'])
+    await expect(
+      replaceTaskLists(db, id, [
+        { googleTaskListId: 'same', displayName: 'One' },
+        { googleTaskListId: 'same', displayName: 'Two' },
+      ]),
+    ).rejects.toThrow()
+    // A failed replace leaves the previous choice.
+    expect((await listTaskLists(db, id)).map((l) => l.displayName)).toEqual(['Chores', 'Shopping'])
+    await replaceTaskLists(db, id, [{ googleTaskListId: 'list-A', displayName: 'Shopping A' }])
   })
 
   it("can't change another household's devices", async () => {

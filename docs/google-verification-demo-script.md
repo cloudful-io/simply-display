@@ -2,11 +2,11 @@
 
 The video Google's reviewers watch to approve Simply Display's permissions (#30). It must show the real sign-in, the consent screen with the OAuth client ID, and each permission being used.
 
-**Target:** 3–5 minutes, in English, uploaded to YouTube as **Unlisted**. Captions are burned in (added in iMovie or a similar editor) or read aloud as a voice-over; both work.
+**Target:** about 5 minutes, in English, uploaded to YouTube as **Unlisted**. Captions are burned in (added in iMovie or a similar editor) or read aloud as a voice-over; both work.
 
 ## Before you record
 
-- **Use a demo Google account**, not your family's. Give it 2–3 calendars with a few events this week (for example "Soccer practice", "Lunch with Grandma", "Piano lesson") and 5–10 photos in Google Photos. The video then shows no private family data.
+- **Use a demo Google account**, not your family's. Give it 2–3 calendars with a few events this week (for example "Soccer practice", "Lunch with Grandma", "Piano lesson") 5–10 photos in Google Photos, and a Google Tasks list named "Groceries" with 4–5 items (for example "Milk", "Bread", "Apples"), one of them due today. The video then shows no private family data.
 - **Remove Simply Display's access** from that account first (myaccount.google.com → Security → Third-party connections), so the consent screen appears in full.
 - **Two browser windows side by side:** the left one is the owner (phone or computer), the right one plays the tablet. Use a private window for the tablet so it has no session.
 - **Recording:** on a Mac, press Cmd+Shift+5 → Record Selected Portion. Use 1920×1080 if you can, with browser zoom at 110–125% so text is readable.
@@ -21,9 +21,9 @@ Each scene lists what to do and the caption to show. Times are rough.
 **Do:** open `https://display.cloudful.io/` and scroll slowly through the homepage, then point to **Privacy policy** in the footer.
 
 **Caption:**
-> Simply Display turns a tablet into an always-on family display: photos, calendars and weather.
+> Simply Display turns a tablet into an always-on family display: photos, calendars, lists and weather.
 >
-> This video shows how it uses Google sign-in, Google Calendar and Google Photos.
+> This video shows how it uses Google sign-in, Google Calendar, Google Photos and Google Tasks.
 
 ### 2. Sign in with Google (0:20–1:00)
 
@@ -73,16 +73,31 @@ Click **Continue**. Simply Display opens **My Household**.
 >
 > Used to show those photos as the display's slideshow. The app can't see the rest of your library.
 
-### 6. Pairing a tablet (3:10–3:50)
+### 6. Google Tasks: lists on the display (3:10–3:55)
+
+**Scope shown:** `tasks`
+
+**Do:** go back to **Settings** → **Lists**. Click **Connect Google Tasks** and approve (pause on Google's screen). Tick **Groceries** and click **Save lists**. Open the display, tap the screen, and switch the right-hand column to **Lists**. Tick off "Milk". In a separate tab, open Google Tasks (tasks.google.com) and show "Milk" under **Completed**.
+
+Ticking off on the display comes with #78; record this scene once it's live.
+
+**Caption:**
+> Permission: create, edit, organize and delete your tasks.
+>
+> Used to show the task lists the owner chooses, such as a shopping list, and to mark an item completed when someone ticks it off on the display.
+>
+> That is the only change Simply Display makes: it never creates, edits or deletes tasks.
+
+### 7. Pairing a tablet (3:55–4:30)
 
 **Do:** in the tablet window, open `https://display.cloudful.io/pair`; it shows a code and a QR code. In the owner window, click **Pair a tablet**, type the code, name it "Kitchen tablet", click **Pair tablet**. The tablet window switches to the display.
 
 **Caption:**
 > Tablets never sign in to Google. The owner approves each tablet with a short code.
 >
-> The tablet then shows the household's photos and calendars.
+> The tablet then shows the household's photos, calendars and lists.
 
-### 7. The owner stays in control (3:50–4:30)
+### 8. The owner stays in control (4:30–5:00)
 
 **Do:** open **Devices** and show **Rename** and **Remove** on the tablet (you can remove it). Open **Settings** → **Household** and show **Delete household** and its explanation, but **don't click it** unless you're using the demo account.
 
@@ -91,7 +106,7 @@ Click **Continue**. Simply Display opens **My Household**.
 >
 > Deleting the household erases its data and asks Google to revoke Simply Display's access.
 
-### 8. Close (4:30–4:40)
+### 9. Close (5:00–5:10)
 
 **Do:** return to the homepage and show the footer links.
 
