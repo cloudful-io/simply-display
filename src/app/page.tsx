@@ -10,9 +10,9 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata(): Promise<Metadata> {
   if (await currentHouseholdId()) return {}
   return {
-    title: 'Simply Display · A family photo frame with calendars and weather',
+    title: 'Simply Display · A family photo frame with calendars, lists and weather',
     description:
-      'Simply Display turns a tablet into an always-on photo frame with the time, the weather and your household’s Google calendars.',
+      'Simply Display turns a tablet into an always-on photo frame with the time, the weather, your household’s Google calendars and the Google Tasks lists you share.',
     robots: { index: true, follow: true },
   }
 }

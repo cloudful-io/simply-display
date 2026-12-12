@@ -57,7 +57,7 @@ The settings that are environment variables today move to a settings page, per h
 - Google refresh tokens and photo copies are encrypted at rest with a key held outside the database.
 - Device tokens and pairing codes are stored only as hashes.
 - Pairing and sign-in endpoints are rate-limited per IP address and per code.
-- The app asks Google only for read-only calendar access and the Photos Picker. It never asks for write access.
+- The app asks Google for read-only calendar access, the Photos Picker and, for lists, Google Tasks. Tasks is the one scope that can write; the app uses it only to mark a task done or not done (#77, #78).
 
 ## User interaction
 

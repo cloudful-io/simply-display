@@ -17,22 +17,22 @@ const FEATURES = [
   {
     icon: '📅',
     title: 'Everyone’s plans in one place',
-    text: 'Show up to six Google calendars side by side, color-coded, three days at a time. Swipe to look up to 90 days ahead.',
+    text: 'Show up to six Google calendars, color-coded, three days at a time, up to 90 days ahead. Tag an event with @Mia and it carries that person’s badge.',
   },
   {
-    icon: '👨‍👩‍👧',
-    title: 'Who it’s for, at a glance',
-    text: 'Tag an event with @Mia or @Dad and it carries that person’s badge, so everyone can spot their own day.',
+    icon: '✅',
+    title: 'Lists the whole family can tick off',
+    text: 'Show your Google Tasks lists, like groceries or chores, with what’s due first. Tap an item to tick it off, and the photos tell you what’s due today.',
   },
   {
     icon: '⛅',
     title: 'Weather before you head out',
-    text: 'Today’s conditions and an hour-by-hour forecast for where you live, in °F or °C.',
+    text: 'Today’s conditions, 15 days ahead and an hour-by-hour forecast for where you live, in °F or °C.',
   },
   {
     icon: '💡',
     title: 'Always on, never in the way',
-    text: 'The screen stays awake on the counter or the wall. Tap for the calendar and weather; it drifts back to photos on its own.',
+    text: 'The screen stays awake on the counter or the wall. Tap for the calendar, lists and weather; it drifts back to photos on its own.',
   },
   {
     icon: '📱',
@@ -64,7 +64,7 @@ export default function Homepage() {
             <h1>Your photos, plans and weather on one calm screen.</h1>
             <p className="home-lede">
               Simply Display turns a spare tablet into an always-on family hub: a slideshow of the photos you love, with
-              everyone’s calendars and the day’s weather a tap away.
+              everyone’s calendars, your shared lists and the day’s weather a tap away.
             </p>
             <div className="home-actions">
               <Link className="primary" href="/signin">
@@ -114,7 +114,7 @@ export default function Homepage() {
             </li>
             <li>
               <h3>Choose what to show</h3>
-              <p>Pick your calendars, choose photos in the Google Photos Picker, and add your family members.</p>
+              <p>Pick your calendars and task lists, choose photos in the Google Photos Picker, and add your family members.</p>
             </li>
             <li>
               <h3>Pair your tablets</h3>
