@@ -26,7 +26,10 @@ export default function ApproveForm({ code }: { code: string }) {
   return (
     <form action={action} className="approve" noValidate>
       <h1>Pair a tablet</h1>
-      <p>Open Simply Display on the tablet, then enter the code it shows.</p>
+      <p>
+        On the tablet, open display.cloudful.io and tap <strong>Pair a display</strong> (or go to display.cloudful.io/pair),
+        then enter the code it shows.
+      </p>
       <label>
         Code on the tablet
         <input

@@ -16,6 +16,7 @@ import PhotoPicker from './PhotoPicker'
 import DeleteHousehold from './DeleteHousehold'
 import SettingsForm from './SettingsForm'
 import SettingsTabs from './SettingsTabs'
+import OwnerHeader from '@/components/OwnerHeader'
 
 export const metadata: Metadata = { title: 'Settings · Simply Display' }
 
@@ -31,42 +32,45 @@ export default async function SettingsPage() {
   const [calendars, photos] = await Promise.all([loadCalendarSettings(db, householdId), loadPhotoSettings(db, householdId)])
 
   return (
-    <main className="settings">
-      <article>
-        <h1>Settings</h1>
-        <p className="settings-nav">
-          <Link href="/account">{household.name}</Link> · <Link href="/">Open the display</Link>
-        </p>
-        <SettingsTabs
-          tabs={[
-            {
-              id: 'calendars',
-              label: 'Calendars',
-              alert: calendars.status === 'reconnect' || (calendars.status === 'connected' && calendars.missing.length > 0),
-              content: (
-                <>
-                  <Calendars settings={calendars} />
-                  <SettingsForm initial={form} part="members" />
-                </>
-              ),
-            },
-            {
-              id: 'photos',
-              label: 'Photos',
-              alert: photos.status === 'misconfigured',
-              content: (
-                <>
-                  <Photos settings={photos} />
-                  <SettingsForm initial={form} part="timing" />
-                </>
-              ),
-            },
-            { id: 'weather', label: 'Weather', content: <SettingsForm initial={form} part="weather" /> },
-            { id: 'household', label: 'Household', content: <DeleteHousehold name={household.name} /> },
-          ]}
-        />
-      </article>
-    </main>
+    <div className="brand-page">
+      <OwnerHeader current="settings" />
+      <main className="settings">
+        <article>
+          <h1>Settings</h1>
+          <p className="settings-nav">
+            {household.name} · <Link href="/">Open the display</Link>
+          </p>
+          <SettingsTabs
+            tabs={[
+              {
+                id: 'calendars',
+                label: 'Calendars',
+                alert: calendars.status === 'reconnect' || (calendars.status === 'connected' && calendars.missing.length > 0),
+                content: (
+                  <>
+                    <Calendars settings={calendars} />
+                    <SettingsForm initial={form} part="members" />
+                  </>
+                ),
+              },
+              {
+                id: 'photos',
+                label: 'Photos',
+                alert: photos.status === 'misconfigured',
+                content: (
+                  <>
+                    <Photos settings={photos} />
+                    <SettingsForm initial={form} part="timing" />
+                  </>
+                ),
+              },
+              { id: 'weather', label: 'Weather', content: <SettingsForm initial={form} part="weather" /> },
+              { id: 'household', label: 'Household', content: <DeleteHousehold name={household.name} /> },
+            ]}
+          />
+        </article>
+      </main>
+    </div>
   )
 }
 

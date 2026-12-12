@@ -4,6 +4,7 @@ import { connection } from 'next/server'
 import { currentHouseholdId } from '@/lib/household'
 import { formatPairingCode, normalizePairingCode } from '@/lib/pairing'
 import ApproveForm from './ApproveForm'
+import OwnerHeader from '@/components/OwnerHeader'
 
 export const metadata: Metadata = { title: 'Pair a tablet · Simply Display' }
 
@@ -15,8 +16,11 @@ export default async function ApprovePage({ searchParams }: { searchParams: Prom
   const valid = normalizePairingCode(typeof code === 'string' ? code : '')
 
   return (
-    <main className="login">
-      <ApproveForm code={valid ? formatPairingCode(valid) : ''} />
-    </main>
+    <div className="brand-page">
+      <OwnerHeader current="pair" />
+      <main className="login">
+        <ApproveForm code={valid ? formatPairingCode(valid) : ''} />
+      </main>
+    </div>
   )
 }
