@@ -1,6 +1,6 @@
 # Simply Display
 
-An always-on web page for a tablet. When idle it shows a slideshow of photos picked from your Google Photos; tap it to see the local weather and your Google Calendars. Tap outside the cards to go back to the photos; it also returns on its own after a minute without touches.
+An always-on web page for a tablet. When idle it shows a slideshow of photos picked from your Google Photos, with the time, the date and the current temperature; tap it to see the local weather and your Google Calendars. Tap outside the cards to go back to the photos; it also returns on its own after a minute without touches.
 
 On the dashboard:
 
@@ -11,7 +11,7 @@ On the dashboard:
 
 1. Open [display.cloudful.io](https://display.cloudful.io) on your phone or computer and tap **Sign in with Google**. The first sign-in creates your household.
 2. In **Settings**, connect Google Calendar and choose up to 6 calendars, add family members, connect Google Photos and pick photos, and set your weather units and a fallback location.
-3. On the tablet, open `display.cloudful.io` and tap **Pair a display** (or go straight to `display.cloudful.io/pair`). It shows a pairing code and a QR code: scan it with your phone (or open **Pair a tablet** from your account page), approve the code and name the tablet.
+3. On the tablet, open `display.cloudful.io`, add it to the home screen, open it from the new icon and tap **Pair a display** (or go straight to `display.cloudful.io/pair`). It shows a pairing code and a QR code: scan it with your phone (or open **Pair a tablet** from your account page), approve the code and name the tablet. Pair from the home-screen icon: on an iPad, a home-screen app keeps its own sign-ins, separate from Safari.
 
 Manage tablets on the **Devices** page. Deleting the household (Settings → Household) removes its data and asks Google to revoke the app's access.
 
@@ -36,9 +36,10 @@ See [`docs/development.md`](docs/development.md) for local setup and [`docs/syst
 ## On the tablet
 
 - Allow location access when asked (or set a fallback location in Settings → Weather).
-- Add it to the home screen ("Add to Home Screen") for a full-screen app.
+- Add it to the home screen ("Add to Home Screen") before pairing, for a full-screen app with the Simply Display icon.
 - Turn off auto-lock / screen timeout, and keep the tablet on power. The page also requests a screen wake lock where supported.
 - For a dedicated kiosk: iPad **Guided Access**, or an Android kiosk browser such as Fully Kiosk.
+- Step-by-step instructions for iPad and Android are on [display.cloudful.io/tablet-setup](https://display.cloudful.io/tablet-setup).
 
 ## Limits
 

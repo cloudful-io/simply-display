@@ -105,4 +105,4 @@ Click **Continue**. Simply Display opens **My Household**.
 1. Trim pauses, add captions, export at 1080p.
 2. Upload to YouTube as **Unlisted**. Title: "Simply Display: Google OAuth permissions demo".
 3. Paste the link into Google Auth Platform → Data Access → the demo video field, and submit for verification.
-4. Send the video id to add it to the homepage (`DEMO_VIDEO_ID` in `src/components/Homepage.tsx`), or record a shorter marketing cut for the homepage instead.
+4. Send the video id to add it to the homepage (`DEMO_VIDEO_ID` in `src/components/Homepage.tsx`). It appears in a "See it in action" section below the hero, which already has its own short marketing clip (#63, #71).

@@ -33,6 +33,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Acceptance criteria:**
   - [x] Shows the household's photos, shuffled, with a cross-fade every few seconds (the **Photos** tab's slide time, default 15).
   - [x] Shows the time and date over the photos.
+  - [x] Shows the current weather icon and temperature in the top-right corner (#64), from the dashboard's forecast for the tablet's own location (never a searched city), with no extra requests. Hidden until a forecast loads and while the dashboard is open; a failed refresh keeps the last reading.
   - [x] Re-reads the household's photos hourly, so a new pick appears without a reload.
   - [x] The owner connects Google Photos on the settings page and picks photos in Google's Picker (**Add photos** or **Replace photos**, up to 300). The display keeps its own copies, encrypted in private storage, so they still load after the Picker's links expire; later changes in Google Photos need another pick. With no photos picked, the slideshow shows the clock on a plain background.
 
@@ -93,7 +94,8 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 
 ## Quality requirements
 
-- **Always on:** keeps the screen awake where the Screen Wake Lock API is available.
+- **Always on:** keeps the screen awake where the Screen Wake Lock API is available. A public guide at `/tablet-setup` (#69), linked from the homepage, the pairing screen, the "Tablet paired" message and the Devices page, explains the iPad and Android settings that keep a tablet on.
+- **Home screen:** added to a home screen, the app opens full screen with the Simply Display icon: an apple-touch-icon for iOS, and 192 and 512 px PNGs plus a maskable icon in the manifest (#69).
 - **Resilience:** keeps showing the last good data when a refresh fails, with a "may be out of date" note; while the calendar loads another range, the previous one stays visible, dimmed.
 - **Accessibility:** icon-only buttons have names for screen readers and hover tooltips; every chart has a keyboard readout and a table view; color is never the only way to tell things apart (chart legends and labels, calendar names in the legend, initials in member badges); chart and badge colors pass color-blind separation checks against the panel background, and badge letters have at least 5.3:1 contrast.
 - **Touch:** icon buttons are 40–44 px; text buttons ("Today", "My location") are about 35 px; swipes don't also open the event they start on.
@@ -107,6 +109,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - Google no longer lets third-party apps read Google Photos albums through the Library API (since March 2025). Owners pick photos in Google's Photos Picker instead, and the app keeps its own copies; later changes in Google Photos need another pick.
 - Until Google approves the app's OAuth permissions, only accounts on the consent screen's test-user list can sign in, and their Google access expires after 7 days (#30).
 - Location and the screen wake lock only work over HTTPS (or on `localhost`).
+- On an iPad, a web app added to the home screen keeps its own cookies, separate from Safari's, so a tablet paired in Safari opens unpaired from its icon. Owners add the site to the home screen first and pair from the icon; the guide, the pairing screen and the "Tablet paired" message say so (#69).
 - Vercel's Hobby plan connects only to personal or public GitHub repositories (the repository is public for this reason) and doesn't allow commercial use.
 
 ### Assumptions to validate
