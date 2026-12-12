@@ -50,6 +50,25 @@ describe('household gate', () => {
     expect(gate('/api/pairx')).toEqual({ action: 'unauthorized' })
   })
 
+  it('serves the home-screen icons to everyone, and nothing else in their folder', () => {
+    for (const pathname of ['/apple-icon.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png']) {
+      expect(gate(pathname)).toEqual({ action: 'allow' })
+      expect(gate(pathname, null, 'missing')).toEqual({ action: 'allow' })
+    }
+    for (const pathname of ['/icons', '/icons/', '/icons/other.png', '/apple-icon.png/x']) {
+      expect(gate(pathname).action, pathname).toBe('redirect')
+    }
+  })
+
+  it('opens the tablet setup guide to everyone, matched exactly', () => {
+    expect(gate('/tablet-setup')).toEqual({ action: 'allow' })
+    expect(gate('/tablet-setup', HOUSEHOLD)).toEqual({ action: 'allow' })
+    expect(gate('/tablet-setup', null, 'missing')).toEqual({ action: 'allow' })
+    for (const pathname of ['/tablet-setup/', '/tablet-setup/x', '/Tablet-setup']) {
+      expect(gate(pathname).action, pathname).toBe('redirect')
+    }
+  })
+
   it('serves the homepage demo clip and its poster to anyone, and nothing else in its folder', () => {
     for (const pathname of ['/demo/simply-display.webm', '/demo/simply-display-poster.jpg']) {
       expect(gate(pathname)).toEqual({ action: 'allow' })

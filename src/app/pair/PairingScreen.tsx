@@ -100,6 +100,10 @@ export default function PairingScreen() {
         )}
         {pairing && offline ? <p className="pair-note">Can’t reach the server. Trying again…</p> : null}
         <p className="pair-note">
+          Keeping this tablet as a display? Add Simply Display to the home screen first, then pair from its icon.{' '}
+          <Link href="/tablet-setup">Tablet setup</Link>
+        </p>
+        <p className="pair-note">
           Setting up Simply Display? <Link href="/signin">Sign in as the owner</Link>
         </p>
       </section>

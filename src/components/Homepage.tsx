@@ -120,7 +120,8 @@ export default function Homepage() {
               <h3>Pair your tablets</h3>
               <p>
                 On each tablet, open display.cloudful.io and tap <strong>Pair a display</strong>. Scan the code it shows
-                with your phone, approve it, and the tablet comes to life.
+                with your phone, approve it, and the tablet comes to life. Then{' '}
+                <Link href="/tablet-setup">set it up to stay on</Link>.
               </p>
             </li>
           </ol>
@@ -166,6 +167,7 @@ export default function Homepage() {
       <footer className="home-footer">
         <span>Simply Display</span>
         <nav>
+          <Link href="/tablet-setup">Tablet setup</Link>
           <Link href="/privacy">Privacy policy</Link>
           <Link href="/terms">Terms of service</Link>
         </nav>
