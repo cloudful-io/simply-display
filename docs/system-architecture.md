@@ -41,7 +41,7 @@ flowchart LR
 
 | Component | Responsibility | Interfaces |
 | --- | --- | --- |
-| `src/proxy.ts` | Gate for every route except Next.js build assets and Vercel's own `/_vercel/` paths (Web Analytics). An owner session or a paired tablet's device token (cookie `sd_device`, looked up, rotated and touched by `authenticateDevice`), with `/signin`, `/api/auth/*`, `/pair`, `/api/pair/start`, `/api/pair/status`, `/privacy`, `/terms` and icons public; the display (`/`) redirects to `/pair` and other pages to `/signin` (`/pair/approve` adds `?next=` so sign-in comes back to it with the code), and the household id (from the session, or else the device) is passed on in the `x-simply-household` request header. A device token opens the display and its APIs but never the owner's pages (`/account`, `/settings`, `/devices`, `/pair/approve`); a paired tablet on `/pair` goes back to `/`; a token that no longer works is cleared; the retired `/login` goes to `/`. APIs answer 401. Without `DATABASE_URL`, `AUTH_SECRET` or the Google client settings, everything but the legal pages answers 503 naming what's missing. Decisions are in `src/lib/gate.ts` | The Auth.js session cookie, or `sd_device` |
+| `src/proxy.ts` | Gate for every route except Next.js build assets and Vercel's own `/_vercel/` paths (Web Analytics). An owner session or a paired tablet's device token (cookie `sd_device`, looked up, rotated and touched by `authenticateDevice`), with `/signin`, `/api/auth/*`, `/pair`, `/api/pair/start`, `/api/pair/status`, `/privacy`, `/terms` and icons public; `/` is the display with a household and the public homepage without one (a tablet whose token stopped working goes to `/pair` instead), and other pages go to `/signin` (`/pair/approve` adds `?next=` so sign-in comes back to it with the code), and the household id (from the session, or else the device) is passed on in the `x-simply-household` request header. A device token opens the display and its APIs but never the owner's pages (`/account`, `/settings`, `/devices`, `/pair/approve`); a paired tablet on `/pair` goes back to `/`; a token that no longer works is cleared; the retired `/login` goes to `/`. APIs answer 401. Without `DATABASE_URL`, `AUTH_SECRET` or the Google client settings, everything but the homepage and legal pages answers 503 naming what's missing. Decisions are in `src/lib/gate.ts` | The Auth.js session cookie, or `sd_device` |
 | `src/auth.ts` | Auth.js v5 configuration: Google provider (`openid email`), encrypted JWT sessions (30 days) holding the household id, which the first sign-in creates | Auth.js |
 | `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session), rate-limited per IP address | Auth.js |
 | `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google" (afterwards it returns to `?next=` only if that's the approval page, otherwise `/account`); the owner's household with links to settings, devices and pairing, and a sign-out button. After a household is deleted, the sign-in page says so (`?deleted=`), and links to Google's permissions page if revoking failed. | Server actions |
@@ -51,6 +51,7 @@ flowchart LR
 | `src/app/devices/` | The household's tablets that haven't been removed: name, paired date and last seen (in the owner's time zone), with **Rename** and **Remove** (which revokes the device). | Server actions `renameTablet`, `removeTablet` |
 | `src/app/api/pair/start` | A new 10-minute code for this tablet, replacing any unapproved one it had. Sets the tablet's nonce cookie `sd_pair` (random, `HttpOnly`, `SameSite=Strict`, path `/api/pair`), keeping an existing one | `POST` → `{ code: "K7P-4QD", expiresAt }` |
 | `src/app/api/pair/status` | Whether the tablet's code was approved. Only the tablet holding the code's nonce gets a real answer | `POST { code }` → `{ status: "waiting" \| "approved" \| "expired" }` |
+| `src/app/page.tsx`, `src/components/Homepage.tsx` | `/`: the household's display for its owner or a paired tablet; for anyone else the public homepage (what the app does, how it uses Google data, links to sign in and pairing, and the demo video once `DEMO_VIDEO_ID` is set). The homepage URL for Google's OAuth verification, open even when the app is misconfigured, and the only indexable page | None |
 | `src/app/privacy/page.tsx`, `src/app/terms/page.tsx` | Static privacy policy and terms (drafts pending legal review), public even when the app is misconfigured | None |
 | `src/app/api/photos` | Lists the household's picked photos (an empty list when none are picked) | `GET` → `{ photos: Photo[] }` |
 | `src/app/api/photos/[id]` | Reads one of the household's photo copies from private Blob storage and decrypts it. 404 for another household's photo; cached by the browser for a year (a copy never changes) | `GET` → image |
@@ -71,7 +72,7 @@ flowchart LR
 | `Agenda` | Calendar polling, paging by offset (arrows, swipe, Today); member legend and calendar legend (with "didn't load" marks); event rows with member badges; opens `EventDetail` |
 | `EventDetail` | One event's full details: calendar, when, repeats, who it's for, reminders, location, video link, organizer, guests, notes |
 | `MemberBadges` | Initial badges for tagged family members, their colours, and screen-reader names ("For Mia and Leo") |
-| `hooks.ts` | `usePolling` (keeps last good data, refreshes when the page becomes visible), `useNow`, `useWakeLock`, `getJson` (on 401 reloads `/`, so the proxy sends a removed tablet to `/pair`) |
+| `hooks.ts` | `usePolling` (keeps last good data, refreshes when the page becomes visible), `useNow`, `useWakeLock`, `getJson` (on 401 goes to `/pair`: a removed tablet's cookie is cleared with the 401, and `/` would show the homepage) |
 | `icons.tsx` | Inline SVG line icons in the text colour |
 | `PageViews` | Vercel Web Analytics on every page (production builds only): cookieless page-view counts, with query strings and fragments removed before sending |
 
@@ -129,7 +130,7 @@ Server configuration is environment variables. On Vercel they're set for Product
 
 - GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and build on every pull request; `main` is protected and requires that check to pass.
 - The Vercel project is connected to the GitHub repository. A merge to `main` builds and deploys production; each pull request gets a preview build behind Vercel's own login.
-- Secrets are set for the Production environment only, so preview builds can't read households' data. Preview builds have no database, so they answer 503 except for the legal pages.
+- Secrets are set for the Production environment only, so preview builds can't read households' data. Preview builds have no database, so they answer 503 except for the homepage and legal pages.
 - Vercel's **Redeploy** rebuilds the code of the deployment it's started from. To apply a changed setting, redeploy the newest production deployment (the latest `main`).
 - Production's Postgres database is a Neon store and its photo copies are in a private Blob store, both connected to the Vercel project for Production only. The local `.env.local` uses a separate Blob store and its own `ENCRYPTION_KEY`.
 - Production migrations are run from a local terminal with Neon's unpooled connection string, before merging code that needs them: `DATABASE_URL='<unpooled URL>' node scripts/db-migrate.mts` (calling `node` directly skips `.env.local`).
@@ -268,8 +269,8 @@ sequenceDiagram
   participant P as proxy.ts
   participant S as /api/pair
   participant D as Postgres
-  T->>P: GET / (no session)
-  P-->>T: 307 to /pair
+  T->>P: GET /pair (Pair a display on the homepage, or the installed app)
+  P-->>T: Pairing screen
   T->>S: POST /start (nonce cookie, if any)
   S->>D: Drop the tablet's unapproved code, store hash(code), hash(nonce), expiry
   S-->>T: K7P-4QD, expiry, Set-Cookie sd_pair (nonce)

@@ -11,6 +11,8 @@ const csp = [
   "img-src 'self' data: blob:",
   "connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net",
   "font-src 'self'",
+  // The demo video on the homepage.
+  "frame-src https://www.youtube-nocookie.com",
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

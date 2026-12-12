@@ -73,10 +73,10 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 ### PR-5: Access control
 - **Priority:** Must
 - **Acceptance criteria:**
-  - [x] Owners sign in with Google on `/signin`, asking only for `openid` and `email`; the first sign-in creates their household. Pages and APIs need an owner session or a paired tablet's device token (pages go to `/signin`, the display to `/pair`, APIs answer 401). Sessions last 30 days.
-  - [x] Without `DATABASE_URL`, `AUTH_SECRET` or the Google client settings, every page except the legal pages answers 503 naming what's missing.
+  - [x] Owners sign in with Google on `/signin`, asking only for `openid` and `email`; the first sign-in creates their household. Pages and APIs need an owner session or a paired tablet's device token (pages go to `/signin`, APIs answer 401). Without either, `/` is the public homepage, linking to sign-in and pairing; a removed tablet goes to `/pair`. Sessions last 30 days.
+  - [x] Without `DATABASE_URL`, `AUTH_SECRET` or the Google client settings, every page except the homepage and legal pages answers 503 naming what's missing.
   - [x] The shared-token login is gone (#31): `/login` sends a tablet to the display, and so to pairing.
-  - [x] An unpaired tablet opening the display shows a pairing code and QR code on `/pair`. The code lasts 10 minutes, is replaced automatically, and works once.
+  - [x] An unpaired tablet opening `/pair` (from the homepage's **Pair a display**, or the installed app, which starts there) shows a pairing code and QR code on `/pair`. The code lasts 10 minutes, is replaced automatically, and works once.
   - [x] The owner approves a tablet at `/pair/approve` (typing the code, or scanning the QR code, signing in first if needed) and names it. A wrong, expired or used code shows "That code didn't match". The waiting tablet learns it was approved within a few seconds.
   - [x] The owner's **Devices** page lists each tablet's name, when it was paired and when it was last seen, with **Rename** and **Remove**. A removed tablet's device is revoked, so it's refused from its next request.
   - [x] A paired tablet gets in with its own device token. The token opens the display and its APIs for that tablet's household only, never the owner's pages. It's replaced after 30 days (the old one works for 24 more hours), and a removed tablet returns to the pairing screen.

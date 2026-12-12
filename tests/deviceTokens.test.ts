@@ -219,6 +219,10 @@ describe('the proxy with device tokens', () => {
     expect(page.headers.get('set-cookie')).toMatch(new RegExp(`${DEVICE_COOKIE}=;`))
     expect((await get('/api/calendar', tablet.token)).status).toBe(401)
     expect((await get('/', 'not-a-token')).headers.get('location')).toBe('https://display.test/pair')
+    // Once its cookie is cleared it would see the homepage, so the display's 401 reload goes to /pair.
+    const home = await get('/')
+    expect(home.headers.get('x-middleware-next')).toBe('1')
+    expect(forwarded(home)[HOUSEHOLD_HEADER]).toBeUndefined()
   })
 
   it('sends a rotated token back on the response', async () => {

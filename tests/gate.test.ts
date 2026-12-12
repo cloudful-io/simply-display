@@ -21,8 +21,12 @@ describe('household gate', () => {
     expect(gate('/api/calendar', HOUSEHOLD)).toEqual({ action: 'allow', householdId: HOUSEHOLD, viewer: 'owner' })
   })
 
-  it('sends an unpaired tablet to pairing, and everyone else to sign in', () => {
-    expect(gate('/')).toEqual({ action: 'redirect', to: '/pair' })
+  it('shows visitors the homepage, sends a removed tablet to pairing, and everyone else to sign in', () => {
+    expect(gate('/')).toEqual({ action: 'allow' })
+    expect(householdGate({ pathname: '/', householdId: null, configProblem: null, staleDevice: true })).toEqual({
+      action: 'redirect',
+      to: '/pair',
+    })
     expect(gate('/account')).toEqual({ action: 'redirect', to: '/signin' })
     expect(gate('/api/calendar')).toEqual({ action: 'unauthorized' })
     expect(gate('/api/authx')).toEqual({ action: 'unauthorized' })
@@ -56,10 +60,12 @@ describe('household gate', () => {
       expect(gate(pathname, null, 'missing')).toEqual({ action: 'allow' })
     }
     // Matched exactly, so a route can't become public by its name.
-    for (const pathname of ['/privacy/x', '/privacy/', '/terms.json', '/Privacy', '/icon.svgx']) {
+    for (const pathname of ['/about', '/privacy/x', '/privacy/', '/terms.json', '/Privacy', '/icon.svgx']) {
       expect(gate(pathname).action, pathname).toBe('redirect')
     }
-    expect(gate('/', HOUSEHOLD, 'Simply Display needs AUTH_SECRET.')).toEqual({
+    // The homepage needs no database, so it stays open (without a household).
+    expect(gate('/', HOUSEHOLD, 'missing')).toEqual({ action: 'allow' })
+    expect(gate('/account', HOUSEHOLD, 'Simply Display needs AUTH_SECRET.')).toEqual({
       action: 'unavailable',
       message: 'Simply Display needs AUTH_SECRET.',
     })
@@ -131,12 +137,15 @@ describe('proxy', () => {
     expect(forwarded(response)[VIEWER_HEADER]).toBeUndefined()
   })
 
-  it('without a database, answers 503 but keeps the legal pages open', async () => {
+  it('without a database, answers 503 but keeps the homepage and legal pages open', async () => {
     configured()
     vi.stubEnv('DATABASE_URL', '')
-    const response = await proxy(new NextRequest('http://display.test/'))
+    const response = await proxy(new NextRequest('http://display.test/settings'))
     expect([response.status, await response.text()]).toEqual([503, 'Simply Display needs DATABASE_URL.'])
     expect((await proxy(new NextRequest('http://display.test/privacy'))).headers.get('x-middleware-next')).toBe('1')
+    const home = await proxy(new NextRequest('http://display.test/'))
+    expect(home.headers.get('x-middleware-next')).toBe('1')
+    expect(forwarded(home)[HOUSEHOLD_HEADER]).toBeUndefined()
   })
 
   it("passes the owner's household on, replacing a spoofed one", async () => {
@@ -147,12 +156,16 @@ describe('proxy', () => {
     })
     expect(forwarded(await proxy(request))[HOUSEHOLD_HEADER]).toBe(HOUSEHOLD)
     expect(forwarded(await proxy(request))[VIEWER_HEADER]).toBe('owner')
-    expect((await proxy(new NextRequest('http://display.test/'))).headers.get('location')).toBe('http://display.test/pair')
+    // Signed out, `/` is the homepage, and a spoofed household header is still dropped.
+    const visitor = await proxy(new NextRequest('http://display.test/', { headers: { [HOUSEHOLD_HEADER]: OTHER_HOUSEHOLD, [VIEWER_HEADER]: 'owner' } }))
+    expect(visitor.headers.get('x-middleware-next')).toBe('1')
+    expect(forwarded(visitor)[HOUSEHOLD_HEADER]).toBeUndefined()
+    expect(forwarded(visitor)[VIEWER_HEADER]).toBeUndefined()
     expect((await proxy(new NextRequest('http://display.test/account'))).headers.get('location')).toBe('http://display.test/signin')
     expect((await proxy(new NextRequest('http://display.test/pair'))).headers.get('x-middleware-next')).toBe('1')
     expect((await proxy(new NextRequest('http://display.test/api/photos'))).status).toBe(401)
     vi.stubEnv('AUTH_SECRET', '')
-    expect((await proxy(new NextRequest('http://display.test/'))).status).toBe(503)
+    expect((await proxy(new NextRequest('http://display.test/settings'))).status).toBe(503)
   })
 })
 
