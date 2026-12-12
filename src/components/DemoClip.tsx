@@ -1,36 +1,20 @@
-'use client'
-
-import { useEffect, useRef } from 'react'
-
 const CLIP = '/demo/simply-display.webm'
+// A frame from 4.2 seconds in: the tablet showing a photo with the clock and the first caption.
 const POSTER = '/demo/simply-display-poster.jpg'
 
 /**
- * The homepage's short demo clip: muted, looping and inline. It starts on its own unless the visitor
- * prefers reduced motion; then it waits for them to press play. Browsers that can't play WebM show the poster.
+ * The homepage's short demo clip. It waits for the visitor to press play, showing the poster until then,
+ * and downloads nothing before that. Browsers that can't play WebM keep showing the poster.
  */
 export default function DemoClip() {
-  const video = useRef<HTMLVideoElement>(null)
-
-  useEffect(() => {
-    const el = video.current
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    // React doesn't always set the muted attribute, and browsers only autoplay muted video.
-    el.muted = true
-    el.play().catch(() => {}) // Autoplay refused: the poster and the play control remain.
-  }, [])
-
   return (
     <video
-      ref={video}
       className="home-video home-clip"
       poster={POSTER}
-      muted
-      loop
-      playsInline
       controls
-      preload="metadata"
-      aria-label="A 20-second tour of Simply Display: the photo slideshow, the calendar and weather, choosing calendars, and pairing a tablet"
+      playsInline
+      preload="none"
+      aria-label="A 27-second tour of Simply Display: the photo slideshow, the calendar and weather, choosing calendars, and pairing a tablet"
     >
       <source src={CLIP} type="video/webm" />
     </video>
