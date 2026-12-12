@@ -14,7 +14,7 @@ interface Row extends GoogleCalendarChoice {
 
 /**
  * The owner's Google calendars, to tick and put in order. The ticked ones are shown in the legend
- * in this order, which also sets their colours. The order goes to the server as the order of the
+ * in this order, which also sets their colors. The order goes to the server as the order of the
  * ticked checkboxes.
  */
 export default function CalendarPicker({ choices, chosen }: { choices: GoogleCalendarChoice[]; chosen: string[] }) {
@@ -48,7 +48,7 @@ export default function CalendarPicker({ choices, chosen }: { choices: GoogleCal
     <form action={action}>
       <p className="settings-help">
         Tick up to {MAX_CALENDARS} calendars to show; {count} chosen. They appear in the legend in this order, which also sets their
-        colours.
+        colors.
       </p>
       {rows.length > FILTER_FROM ? (
         <input

@@ -1,7 +1,7 @@
 import type { MemberBadge } from '@/lib/family'
 
 // Dark-mode categorical slots, validated against the card surface (CVD and contrast checks pass).
-// The letters are dark: at least 5.3:1 on every colour.
+// The letters are dark: at least 5.3:1 on every color.
 const MEMBER_COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#9887ef']
 
 export function memberColor(index: number): string {

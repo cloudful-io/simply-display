@@ -1,6 +1,6 @@
 /** The calendar picker's rules, shared by the settings form (browser) and its action (server). */
 
-/** At most this many calendars, one per legend colour, so no two calendars look the same. */
+/** At most this many calendars, one per legend color, so no two calendars look the same. */
 export const MAX_CALENDARS = 6
 
 /** Ids from the picker form, in the order chosen: duplicates and blanks dropped. */

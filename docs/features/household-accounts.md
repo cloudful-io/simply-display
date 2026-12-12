@@ -117,14 +117,14 @@ The owner's **Devices** page lists each tablet with its name, when it was paired
 | `google_grants` | owner_id, encrypted_refresh_token, scopes, updated_at |
 | `devices` | id, household_id, name, token_hash, created_at, last_seen_at, revoked_at |
 | `pairing_codes` | code_hash, device_nonce, expires_at, approved_device_id, attempts |
-| `calendars` | household_id, google_calendar_id, display_name, position (colour index); the iCal column was removed in #31 |
+| `calendars` | household_id, google_calendar_id, display_name, position (color index); the iCal column was removed in #31 |
 | `photos` | household_id, picker_media_id, storage_key (the stored screen-sized copy), width, height, position, picked_at |
 
 ### Request flow
 
 - `src/proxy.ts` accepts either an owner session or a device token, and attaches the household id to the request. Requests with neither go to `/signin` (people); `/` shows them the public homepage, and a tablet whose token stopped working goes to `/pair`.
 - The `/api/calendar` and `/api/photos` routes read the household id and that household's settings, never environment variables.
-- Calendar events come from the Google Calendar API's events list (with recurring events expanded), mapped to the existing `CalendarEvent` shape. The colour legend, member badges, reminders and paging stay as they are.
+- Calendar events come from the Google Calendar API's events list (with recurring events expanded), mapped to the existing `CalendarEvent` shape. The color legend, member badges, reminders and paging stay as they are.
 - Cache each household's calendar responses briefly (for example 60 seconds). This keeps Google API quota use down when several tablets refresh at once.
 
 ### Device tokens
