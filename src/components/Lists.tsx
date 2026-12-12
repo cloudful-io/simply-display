@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MemberBadge } from '@/lib/family'
 import type { ListTask } from '@/lib/googleTasks'
 import type { ListsView, LoadedList } from '@/lib/householdLists'
@@ -9,17 +9,6 @@ import { dueLabel, orderTasks, UNDO_MS } from '@/lib/lists'
 import { postJson } from './hooks'
 import { ChecklistIcon } from './icons'
 import MemberBadges from './MemberBadges'
-
-interface Props {
-  view: ListsView
-  /** The latest refresh failed; the lists shown are the last good ones. */
-  error: string | null
-  /** Only ever true for the owner: Google access needs reconnecting. */
-  reconnect: boolean
-  members: MemberBadge[]
-  /** True for the tap that woke the dashboard, which must not also tick anything. */
-  isWakingTap: () => boolean
-}
 
 /** After Undo's few seconds, an item stays hidden this long, until refreshes stop showing it open. */
 const HIDE_MS = 2 * 60 * 1000
@@ -30,12 +19,14 @@ const without = (record: Record<string, true>, key: string) => {
   return next
 }
 
+export type ListTicks = ReturnType<typeof useListTicks>
+
 /**
- * The household's chosen Google Tasks lists, one card each. Tapping an item ticks it off in Google Tasks:
- * it's crossed out with Undo for a few seconds, then leaves the list.
+ * Items ticked off on this tablet: crossed out with Undo for a few seconds, then hidden until refreshes stop
+ * showing them open. Kept by the display, not the Lists tab, so it outlasts the tab and the slideshow's
+ * due-today note counts it too.
  */
-export default function Lists({ view, error, reconnect, members, isWakingTap }: Props) {
-  // Ticked items still showing Undo, and items that have left the list (until refreshes catch up).
+export function useListTicks() {
   const [ticked, setTicked] = useState<Record<string, true>>({})
   const [hidden, setHidden] = useState<Record<string, true>>({})
   const [message, setMessage] = useState<string | null>(null)
@@ -45,37 +36,71 @@ export default function Lists({ view, error, reconnect, members, isWakingTap }: 
     return () => pending.forEach((id) => window.clearTimeout(id))
   }, [])
 
-  const forget = (taskId: string) => {
+  const forget = useCallback((taskId: string) => {
     window.clearTimeout(timers.current.get(taskId))
     timers.current.delete(taskId)
     setTicked((t) => without(t, taskId))
-  }
+  }, [])
 
-  const tick = (list: LoadedList, task: ListTask) => {
-    if (isWakingTap() || ticked[task.id]) return
-    setMessage(null)
-    setTicked((t) => ({ ...t, [task.id]: true }))
-    timers.current.set(
-      task.id,
-      window.setTimeout(() => {
+  const tick = useCallback(
+    (list: LoadedList, task: ListTask) => {
+      setMessage(null)
+      setTicked((t) => ({ ...t, [task.id]: true }))
+      timers.current.set(
+        task.id,
+        window.setTimeout(() => {
+          forget(task.id)
+          setHidden((h) => ({ ...h, [task.id]: true }))
+          window.setTimeout(() => setHidden((h) => without(h, task.id)), HIDE_MS)
+        }, UNDO_MS),
+      )
+      postJson('/api/lists/status', { listId: list.id, taskId: task.id, completed: true }).catch((e: Error) => {
         forget(task.id)
-        setHidden((h) => ({ ...h, [task.id]: true }))
-        window.setTimeout(() => setHidden((h) => without(h, task.id)), HIDE_MS)
-      }, UNDO_MS),
-    )
-    postJson('/api/lists/status', { listId: list.id, taskId: task.id, completed: true }).catch((e: Error) => {
-      forget(task.id)
-      setHidden((h) => without(h, task.id))
-      setMessage(`Couldn’t tick off “${task.title}”: ${e.message}`)
-    })
-  }
+        setHidden((h) => without(h, task.id))
+        setMessage(`Couldn’t tick off “${task.title}”: ${e.message}`)
+      })
+    },
+    [forget],
+  )
 
-  const undo = (list: LoadedList, task: ListTask) => {
-    forget(task.id)
-    postJson('/api/lists/status', { listId: list.id, taskId: task.id, completed: false }).catch(() =>
-      setMessage(`Couldn’t undo “${task.title}”. It’s marked done in Google Tasks.`),
-    )
+  const undo = useCallback(
+    (list: LoadedList, task: ListTask) => {
+      forget(task.id)
+      postJson('/api/lists/status', { listId: list.id, taskId: task.id, completed: false }).catch(() =>
+        setMessage(`Couldn’t undo “${task.title}”. It’s marked done in Google Tasks.`),
+      )
+    },
+    [forget],
+  )
+
+  /** Ticked off here: still showing Undo, or gone from the list. */
+  const isDone = useCallback((taskId: string) => Boolean(ticked[taskId] || hidden[taskId]), [ticked, hidden])
+
+  return { ticked, hidden, message, tick, undo, isDone }
+}
+
+interface Props {
+  view: ListsView
+  /** The latest refresh failed; the lists shown are the last good ones. */
+  error: string | null
+  /** Only ever true for the owner: Google access needs reconnecting. */
+  reconnect: boolean
+  members: MemberBadge[]
+  ticks: ListTicks
+  /** True for the tap that woke the dashboard, which must not also tick anything. */
+  isWakingTap: () => boolean
+}
+
+/**
+ * The household's chosen Google Tasks lists, one card each. Tapping an item ticks it off in Google Tasks:
+ * it's crossed out with Undo for a few seconds, then leaves the list.
+ */
+export default function Lists({ view, error, reconnect, members, ticks, isWakingTap }: Props) {
+  const { ticked, hidden, message } = ticks
+  const tick = (list: LoadedList, task: ListTask) => {
+    if (!isWakingTap() && !ticked[task.id]) ticks.tick(list, task)
   }
+  const undo = ticks.undo
 
   const today = dayKey(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)
   const shown = (task: ListTask) => !hidden[task.id]

@@ -13,7 +13,9 @@ import { CALENDAR_SCOPES, GoogleAccessError } from '@/lib/googleCalendar'
 import { FEATURE_SCOPES } from '@/lib/googleScopes'
 import { fetchTaskLists, fetchTasks, mapTasks, setTaskStatus, TASKS_SCOPES, type GoogleTask, type ListTask } from '@/lib/googleTasks'
 import { householdListsView, setHouseholdTaskStatus } from '@/lib/householdLists'
-import { dueLabel, orderTasks } from '@/lib/lists'
+import { dueCounts, dueLabel, dueNote, orderTasks } from '@/lib/lists'
+import { dayKey } from '@/lib/dates'
+import type { ListsView } from '@/lib/householdLists'
 import { chosenTaskListIds, MAX_TASK_LISTS } from '@/lib/taskListChoice'
 import { loadTaskListSettings, saveTaskListChoice } from '@/lib/taskListSettings'
 import { freshDb } from './helpers/pglite'
@@ -431,5 +433,44 @@ describe('the list status route', () => {
     expect(await tablet.json()).not.toHaveProperty('reconnect')
     viewer = 'owner'
     expect(await (await post({ listId: 'shop', taskId: 'm', completed: true })).json()).toMatchObject({ reconnect: true })
+  })
+})
+
+// ---------- The slideshow's due-today note (#79) ----------
+
+describe('counting what is due', () => {
+  const view: ListsView = {
+    lists: [
+      { id: 'a', name: 'Chores', ok: true, tasks: [task('bins', { due: '2026-12-12' }), task('bill', { due: '2026-12-10' }), task('dentist', { due: '2026-12-15' }), task('mop')] },
+      { id: 'b', name: 'Groceries', ok: true, tasks: [task('milk', { due: '2026-12-12' }), task('eggs', { parent: 'milk', due: '2026-12-11' })] },
+      { id: 'c', name: 'Packing', ok: false, tasks: [] },
+    ],
+  }
+
+  it('counts open items due today and overdue across the lists, sub-tasks included', () => {
+    expect(dueCounts(view, '2026-12-12')).toEqual({ overdue: 2, today: 2 })
+    expect(dueCounts(null, '2026-12-12')).toEqual({ overdue: 0, today: 0 })
+  })
+
+  it('stops counting items ticked off on this tablet', () => {
+    expect(dueCounts(view, '2026-12-12', (id) => id === 'bins' || id === 'bill')).toEqual({ overdue: 1, today: 1 })
+  })
+
+  it('moves on at the tablet’s midnight, not UTC’s', () => {
+    // 11:30 pm on Dec 12 in Los Angeles is already Dec 13 in UTC.
+    const lateEvening = dayKey(new Date('2026-12-13T07:30:00Z'), 'America/Los_Angeles')
+    expect(lateEvening).toBe('2026-12-12')
+    expect(dueCounts(view, lateEvening)).toEqual({ overdue: 2, today: 2 })
+    // Just after midnight, today's items are overdue.
+    const afterMidnight = dayKey(new Date('2026-12-13T08:01:00Z'), 'America/Los_Angeles')
+    expect(afterMidnight).toBe('2026-12-13')
+    expect(dueCounts(view, afterMidnight)).toEqual({ overdue: 4, today: 0 })
+  })
+
+  it('words the note, and has none when nothing is due', () => {
+    expect(dueNote({ overdue: 0, today: 2 })).toBe('2 due today')
+    expect(dueNote({ overdue: 1, today: 2 })).toBe('1 overdue · 2 today')
+    expect(dueNote({ overdue: 1, today: 0 })).toBe('1 overdue')
+    expect(dueNote({ overdue: 0, today: 0 })).toBeNull()
   })
 })

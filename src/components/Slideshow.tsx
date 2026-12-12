@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Photo } from '@/lib/photos'
 import { describeWeatherCode, type CurrentWeather } from '@/lib/weather'
+import type { ListsView } from '@/lib/householdLists'
+import { dayKey } from '@/lib/dates'
+import { dueCounts, dueNote } from '@/lib/lists'
 import { getJson, useNow, usePolling } from './hooks'
 
 const loadPhotos = () => getJson<{ photos: Photo[] }>('/api/photos').then((r) => r.photos)
@@ -25,9 +28,13 @@ interface Props {
   slideSeconds: number
   /** The current weather at the tablet's location, once the dashboard's weather card has loaded it. */
   weather: CurrentWeather | null
+  /** The household's lists, as the display last polled them, for the due-today note. */
+  lists: ListsView | null
+  /** Ticked off on this tablet, so no longer counted. */
+  isTaskDone: (taskId: string) => boolean
 }
 
-export default function Slideshow({ slideSeconds, weather }: Props) {
+export default function Slideshow({ slideSeconds, weather, lists, isTaskDone }: Props) {
   const { data: photos, error } = usePolling(loadPhotos, 60 * 60 * 1000)
   const [layers, setLayers] = useState<Layer[]>([])
   const queue = useRef<Photo[]>([])
@@ -65,6 +72,9 @@ export default function Slideshow({ slideSeconds, weather }: Props) {
     }
   }, [photos, slideSeconds])
 
+  // Tasks due today or overdue, against the tablet's own day (from the clock, so it moves on at midnight).
+  const dueSoon = dueNote(dueCounts(lists, dayKey(now, Intl.DateTimeFormat().resolvedOptions().timeZone), isTaskDone))
+
   return (
     <section className="slideshow" aria-label="Photo slideshow">
       {layers.map((layer) => (
@@ -76,7 +86,12 @@ export default function Slideshow({ slideSeconds, weather }: Props) {
         </div>
       ))}
       {layers.length === 0 && error ? <p className="slideshow-error">Photos unavailable: {error}</p> : null}
-      {weather ? <WeatherChip weather={weather} /> : null}
+      {weather || dueSoon ? (
+        <div className="slide-corner">
+          {weather ? <WeatherChip weather={weather} /> : null}
+          {dueSoon ? <div className="slide-due">{dueSoon}</div> : null}
+        </div>
+      ) : null}
       <div className="slide-clock">
         <span className="slide-time">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
         <span className="slide-date">{now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</span>

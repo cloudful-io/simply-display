@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ClientConfig } from '@/lib/config'
+import type { ListsView } from '@/lib/householdLists'
 import type { CitySearchResult, CurrentWeather } from '@/lib/weather'
 import Slideshow from './Slideshow'
 import Dashboard from './Dashboard'
-import { useWakeLock } from './hooks'
+import { getJson, usePolling, useWakeLock } from './hooks'
+import { useListTicks } from './Lists'
 
 type Mode = 'photos' | 'dashboard'
+
+const loadLists = () => getJson<ListsView>('/api/lists')
 
 export default function Display({ config }: { config: ClientConfig }) {
   const [mode, setMode] = useState<Mode>('photos')
@@ -20,6 +24,10 @@ export default function Display({ config }: { config: ClientConfig }) {
   const idleTimer = useRef<number | undefined>(undefined)
   const shownAt = useRef(0)
   useWakeLock()
+  // The household's lists, checked every minute (the server shares one read per list among its tablets), and
+  // items ticked off here. The dashboard's Lists tab and the slideshow's due-today note both use them.
+  const lists = usePolling(loadLists, 60 * 1000)
+  const ticks = useListTicks()
 
   const showPhotos = useCallback(() => {
     window.clearTimeout(idleTimer.current)
@@ -54,7 +62,7 @@ export default function Display({ config }: { config: ClientConfig }) {
 
   return (
     <main className="display" data-mode={mode}>
-      <Slideshow slideSeconds={config.slideSeconds} weather={localWeather} />
+      <Slideshow slideSeconds={config.slideSeconds} weather={localWeather} lists={lists.data} isTaskDone={ticks.isDone} />
       <Dashboard
         config={config}
         visible={mode === 'dashboard'}
@@ -64,6 +72,8 @@ export default function Display({ config }: { config: ClientConfig }) {
         session={session}
         isWakingTap={isWakingTap}
         onLocalWeather={setLocalWeather}
+        lists={lists}
+        ticks={ticks}
       />
     </main>
   )
