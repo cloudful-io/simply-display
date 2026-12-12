@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: 'The terms for using Simply Display.',
 }
 
-const LAST_UPDATED = 'December 10, 2026'
+const LAST_UPDATED = 'December 12, 2026'
 const CONTACT_EMAIL = 'support@cloudful.io'
 
 export default function TermsPage() {
@@ -15,8 +15,6 @@ export default function TermsPage() {
       <article>
         <h1>Terms of service</h1>
         <p className="legal-meta">Simply Display · Last updated {LAST_UPDATED}</p>
-        <p className="legal-draft">Draft: these terms are pending legal review.</p>
-
         <p>
           These terms apply when you use Simply Display, a web app that shows photos, the weather and your
           household’s calendars on a tablet. By signing in or pairing a tablet, you agree to them.
