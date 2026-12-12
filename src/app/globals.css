@@ -460,3 +460,21 @@ button.wd-row:hover, button.wd-row:focus-visible { background: rgba(255, 255, 25
 @media (prefers-reduced-motion: reduce) { .settings-spinner { animation-duration: 2.4s; } }
 .settings-photo-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 96px)); gap: 6px; }
 .settings-photo-grid img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: rgba(127, 127, 127, 0.15); }
+
+/* ---------- Lists (Google Tasks) ---------- */
+.dash-tabs { align-self: flex-start; flex-shrink: 0; }
+.dash-tabs button { width: auto; height: 40px; font: inherit; font-size: 1rem; font-weight: 600; padding: 0 20px; }
+.dash-right > [role='tabpanel'][hidden] { display: none; }
+.lists { display: flex; flex-direction: column; gap: 16px; }
+.list-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.list-card li { display: flex; align-items: center; gap: 8px; }
+.list-card li.is-sub { padding-left: 34px; }
+.list-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 4px 8px; margin: 0 -8px; border-radius: 10px; cursor: pointer; font-size: 1.1rem; }
+.list-item:active { background: rgba(255, 255, 255, 0.08); }
+.list-item input { width: 26px; height: 26px; flex-shrink: 0; margin: 0; accent-color: #60a5fa; cursor: pointer; }
+.list-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.list-title { display: flex; align-items: center; gap: 8px; }
+.list-notes { color: var(--muted); font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-due { flex-shrink: 0; font-size: 0.9rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; }
+.list-due.is-overdue { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); font-weight: 600; }
+.list-card li.is-done .list-title { text-decoration: line-through; color: var(--muted); }

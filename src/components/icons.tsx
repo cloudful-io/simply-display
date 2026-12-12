@@ -202,3 +202,13 @@ export function BellIcon({ className }: { className?: string }) {
     </svg>
   )
 }
+
+/** A checklist: the display's lists. */
+export function ChecklistIcon({ className }: { className?: string }) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 6.5l1.5 1.5L8.5 5M4 12.5l1.5 1.5 3-3M4 18.5l1.5 1.5 3-3" />
+      <path d="M11.5 7h8.5M11.5 13h8.5M11.5 19h8.5" />
+    </svg>
+  )
+}

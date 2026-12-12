@@ -79,7 +79,10 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] The owner connects Google Tasks on the settings page's **Lists** tab (asked for then, not at sign-in), ticks up to 6 of their task lists and puts them in order (#77). Lists are added and edited in Google Tasks, not in Simply Display.
   - [x] Tablets and the owner read the chosen lists' open tasks (up to 100 per list): title, notes, due date and sub-tasks, with `@Name` tags in the title or notes shown as member badges. Each list is read once a minute at most for all of a household's tablets.
   - [x] If one list can't be loaded, the others still show. If Google access is revoked or expires, tablets keep their last good lists and the owner is told to reconnect.
-  - [ ] The display shows the lists on a Lists tab and lets anyone tick an item off, which marks it completed in Google Tasks (#78).
+  - [x] With lists chosen, a **Calendar | Lists** switch tops the dashboard's right-hand column (#78); it goes back to Calendar when the display returns to the slideshow. Without lists chosen there's no switch, just the calendar.
+  - [x] Each list is a card. Items with a due date come first, earliest first, labeled **Overdue**, **Today**, **Tomorrow** or the date (in words, not color alone); the rest keep Google's order; sub-tasks are indented under their parent; `@Name` tags show as member badges.
+  - [x] Tapping an item ticks it off in Google Tasks: it's crossed out with **Undo** for 5 seconds, then leaves the list. A tick that fails puts the item back with a message. The tap that wakes the dashboard ticks nothing.
+  - [x] Tablets check the lists every minute; after a tick the server reads that list afresh.
 
 ### PR-5: Access control
 - **Priority:** Must

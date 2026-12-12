@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { NextRequest } from 'next/server'
 import { GET as listsGet } from '@/app/api/lists/route'
+import { POST as statusPost } from '@/app/api/lists/status/route'
 import { encryptSecret } from '@/lib/crypto'
 import { createHouseholdWithOwner } from '@/lib/db/entry'
 import { listTaskLists, replaceTaskLists, saveGoogleGrant, updateHouseholdSettings } from '@/lib/db/households'
@@ -9,8 +11,9 @@ import type { Db, HouseholdId } from '@/lib/db/sql'
 import { parseFamilyMembers } from '@/lib/family'
 import { CALENDAR_SCOPES, GoogleAccessError } from '@/lib/googleCalendar'
 import { FEATURE_SCOPES } from '@/lib/googleScopes'
-import { fetchTaskLists, fetchTasks, mapTasks, TASKS_SCOPES, type GoogleTask } from '@/lib/googleTasks'
-import { householdListsView } from '@/lib/householdLists'
+import { fetchTaskLists, fetchTasks, mapTasks, setTaskStatus, TASKS_SCOPES, type GoogleTask, type ListTask } from '@/lib/googleTasks'
+import { householdListsView, setHouseholdTaskStatus } from '@/lib/householdLists'
+import { dueLabel, orderTasks } from '@/lib/lists'
 import { chosenTaskListIds, MAX_TASK_LISTS } from '@/lib/taskListChoice'
 import { loadTaskListSettings, saveTaskListChoice } from '@/lib/taskListSettings'
 import { freshDb } from './helpers/pglite'
@@ -25,16 +28,24 @@ function fakeGoogle() {
     token: 'ok' as 'ok' | 'invalid_grant',
     lists: [] as { id: string; title: string }[],
     tasks: {} as Record<string, GoogleTask[] | number>,
-    requests: [] as { method: string; url: URL }[],
+    requests: [] as { method: string; url: URL; body: unknown }[],
     fetch: (async (input: string | URL, init?: RequestInit) => {
       const url = new URL(String(input))
-      fake.requests.push({ method: init?.method ?? 'GET', url })
+      fake.requests.push({ method: init?.method ?? 'GET', url, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
       if (url.hostname === 'oauth2.googleapis.com') {
         return fake.token === 'ok'
           ? Response.json({ access_token: 'access', expires_in: 3600 })
           : Response.json({ error: 'invalid_grant' }, { status: 400 })
       }
       if (url.pathname === '/tasks/v1/users/@me/lists') return Response.json({ items: fake.lists })
+      const one = url.pathname.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks\/([^/]+)$/)
+      if (one && init?.method === 'PATCH') {
+        const tasks = fake.tasks[decodeURIComponent(one[1])]
+        const task = Array.isArray(tasks) ? tasks.find((t) => t.id === decodeURIComponent(one[2])) : undefined
+        if (!task) return Response.json({ error: { errors: [{ reason: 'notFound' }] } }, { status: 404 })
+        Object.assign(task, JSON.parse(String(init.body)))
+        return Response.json({ id: task.id, status: task.status })
+      }
       const match = url.pathname.match(/^\/tasks\/v1\/lists\/([^/]+)\/tasks$/)
       if (match) {
         const tasks = fake.tasks[decodeURIComponent(match[1])] ?? []
@@ -168,8 +179,8 @@ describe("a household's lists", () => {
     const view = await householdListsView(db, h, { family, fetchImpl: fake.fetch }, ENV)
     expect(view).toEqual({
       lists: [
-        { name: 'Chores', ok: false, tasks: [] },
-        { name: 'Shopping', ok: true, tasks: [{ id: 'm', title: 'Milk Leo', notes: '', due: null, parent: null, members: [1] }] },
+        { id: 'chores', name: 'Chores', ok: false, tasks: [] },
+        { id: 'shop', name: 'Shopping', ok: true, tasks: [{ id: 'm', title: 'Milk Leo', notes: '', due: null, parent: null, members: [1] }] },
       ],
     })
   })
@@ -194,7 +205,7 @@ describe('the lists route', () => {
     viewer = 'device'
     const res = await listsGet()
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ lists: [{ name: 'Route', ok: true, tasks: [{ id: 'x', title: 'Swim kit', notes: '', due: null, parent: null, members: [0] }] }] })
+    expect(await res.json()).toEqual({ lists: [{ id: 'r', name: 'Route', ok: true, tasks: [{ id: 'x', title: 'Swim kit', notes: '', due: null, parent: null, members: [0] }] }] })
   })
 
   it('refuses a request with no household', async () => {
@@ -291,5 +302,134 @@ describe('choosing task lists in settings', () => {
     const tooMany = Array.from({ length: MAX_TASK_LISTS + 1 }, (_, i) => `l${i}`)
     expect(await saveTaskListChoice(db, h, tooMany, ENV, fake.fetch)).toMatchObject({ ok: false })
     expect(await saveTaskListChoice(db, await aHousehold(), ['shop'], ENV, fake.fetch)).toMatchObject({ ok: false, reconnect: true })
+  })
+})
+
+// ---------- Ticking items off (#78) ----------
+
+const task = (id: string, extra: Partial<ListTask> = {}): ListTask => ({ id, title: id, notes: '', due: null, parent: null, members: [], ...extra })
+
+describe('ordering list items', () => {
+  it('puts dated items first, earliest first, then the rest in order, keeping sub-tasks with their parent', () => {
+    const ordered = orderTasks([
+      task('bread'),
+      task('call', { due: '2026-12-15' }),
+      task('call-1', { parent: 'call' }),
+      task('milk'),
+      task('bills', { due: '2026-12-10' }),
+      task('dentist', { due: '2026-12-15' }),
+    ])
+    expect(ordered.map((t) => t.id)).toEqual(['bills', 'call', 'call-1', 'dentist', 'bread', 'milk'])
+  })
+
+  it('labels due dates against the tablet’s today', () => {
+    const today = '2026-12-12'
+    expect(dueLabel(null, today)).toBeNull()
+    expect(dueLabel('2026-12-11', today)).toEqual({ text: 'Overdue', overdue: true })
+    expect(dueLabel('2026-12-12', today)).toEqual({ text: 'Today', overdue: false })
+    expect(dueLabel('2026-12-13', today)).toEqual({ text: 'Tomorrow', overdue: false })
+    expect(dueLabel('2026-12-16', today, 'en-US')).toEqual({ text: 'Wed, Dec 16', overdue: false })
+  })
+})
+
+describe('marking a task done', () => {
+  it('sends only the status, and clears the completion time on Undo', async () => {
+    const fake = fakeGoogle()
+    fake.tasks = { L: [{ id: 't', title: 'Milk', notes: 'semi-skimmed', status: 'needsAction' }] }
+    await setTaskStatus('t', 'L', 't', true, fake.fetch)
+    await setTaskStatus('t', 'L', 't', false, fake.fetch)
+    expect(fake.requests.map((r) => [r.method, r.url.pathname, r.body])).toEqual([
+      ['PATCH', '/tasks/v1/lists/L/tasks/t', { status: 'completed' }],
+      ['PATCH', '/tasks/v1/lists/L/tasks/t', { status: 'needsAction', completed: null }],
+    ])
+  })
+
+  it("only on the household's chosen lists, then reads the list afresh", async () => {
+    const h = await aHousehold()
+    await connect(h)
+    await replaceTaskLists(db, h, [{ googleTaskListId: 'shop', displayName: 'Shopping' }])
+    const fake = fakeGoogle()
+    fake.tasks = { shop: [{ id: 'm', title: 'Milk', position: '0' }], other: [{ id: 'x', title: 'Not ours' }] }
+    const read = () => householdListsView(db, h, { family, fetchImpl: fake.fetch }, ENV)
+    expect((await read()).lists[0].tasks.map((t) => t.id)).toEqual(['m'])
+
+    expect(await setHouseholdTaskStatus(db, h, { listId: 'other', taskId: 'x', completed: true, fetchImpl: fake.fetch }, ENV)).toEqual({
+      ok: false,
+      reason: 'not-found',
+    })
+    expect(fake.requests.some((r) => r.method === 'PATCH')).toBe(false)
+    expect(await setHouseholdTaskStatus(db, h, { listId: 'shop', taskId: 'gone', completed: true, fetchImpl: fake.fetch }, ENV)).toEqual({
+      ok: false,
+      reason: 'not-found',
+    })
+    expect(await setHouseholdTaskStatus(db, h, { listId: 'shop', taskId: 'm', completed: true, fetchImpl: fake.fetch }, ENV)).toEqual({ ok: true })
+    // The cached copy was dropped: the next read asks Google, which no longer lists it as open.
+    expect((await read()).lists[0].tasks).toEqual([])
+  })
+})
+
+describe('the list status route', () => {
+  const post = (body: unknown, origin: string | null = 'https://display.test') =>
+    statusPost(
+      new NextRequest('https://display.test/api/lists/status', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) },
+        body: JSON.stringify(body),
+      }),
+    )
+
+  function withGoogle(fake: ReturnType<typeof fakeGoogle>) {
+    vi.stubEnv('DATABASE_URL', 'postgres://unused/db')
+    for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v as string)
+    vi.stubGlobal('fetch', fake.fetch)
+  }
+
+  it('lets a paired tablet tick an item off and undo it', async () => {
+    const h = await aHousehold()
+    await connect(h)
+    await replaceTaskLists(db, h, [{ googleTaskListId: 'shop', displayName: 'Shopping' }])
+    const fake = fakeGoogle()
+    fake.tasks = { shop: [{ id: 'm', title: 'Milk' }] }
+    withGoogle(fake)
+    signedIn = h
+    viewer = 'device'
+    const done = await post({ listId: 'shop', taskId: 'm', completed: true })
+    expect(done.status).toBe(200)
+    expect((fake.tasks.shop as GoogleTask[])[0].status).toBe('completed')
+    expect((await post({ listId: 'shop', taskId: 'm', completed: false })).status).toBe(200)
+    expect((fake.tasks.shop as GoogleTask[])[0].status).toBe('needsAction')
+  })
+
+  it('refuses other sites, bad requests, strangers and lists that are not chosen', async () => {
+    const h = await aHousehold()
+    await connect(h)
+    await replaceTaskLists(db, h, [{ googleTaskListId: 'shop', displayName: 'Shopping' }])
+    withGoogle(fakeGoogle())
+    signedIn = h
+    viewer = 'device'
+    expect((await post({ listId: 'shop', taskId: 'm', completed: true }, 'https://evil.test')).status).toBe(403)
+    expect((await post({ listId: 'shop', taskId: 'm', completed: true }, null)).status).toBe(403)
+    expect((await post({ listId: 'shop', taskId: 'm' })).status).toBe(400)
+    expect((await post({ listId: '../x', taskId: 'm', completed: true })).status).toBe(400)
+    expect((await post({ listId: 'theirs', taskId: 'm', completed: true })).status).toBe(404)
+    signedIn = null
+    expect((await post({ listId: 'shop', taskId: 'm', completed: true })).status).toBe(401)
+  })
+
+  it('tells only the owner to reconnect Google', async () => {
+    const h = await aHousehold()
+    await connect(h)
+    await replaceTaskLists(db, h, [{ googleTaskListId: 'shop', displayName: 'Shopping' }])
+    const fake = fakeGoogle()
+    fake.token = 'invalid_grant'
+    withGoogle(fake)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    signedIn = h
+    viewer = 'device'
+    const tablet = await post({ listId: 'shop', taskId: 'm', completed: true })
+    expect(tablet.status).toBe(502)
+    expect(await tablet.json()).not.toHaveProperty('reconnect')
+    viewer = 'owner'
+    expect(await (await post({ listId: 'shop', taskId: 'm', completed: true })).json()).toMatchObject({ reconnect: true })
   })
 })
