@@ -241,6 +241,47 @@ export async function replaceGoogleCalendars(
   })
 }
 
+// ---------- Task lists ----------
+
+export interface TaskList {
+  id: string
+  googleTaskListId: string
+  displayName: string
+  position: number
+}
+
+interface TaskListRow {
+  id: string
+  google_tasklist_id: string
+  display_name: string
+  position: number
+}
+
+export async function listTaskLists(db: Db, householdId: HouseholdId): Promise<TaskList[]> {
+  const { rows } = await db.query<TaskListRow>(
+    `SELECT id, google_tasklist_id, display_name, position FROM task_lists WHERE household_id = $1 ORDER BY position, id`,
+    [householdId],
+  )
+  return rows.map((row) => ({ id: row.id, googleTaskListId: row.google_tasklist_id, displayName: row.display_name, position: row.position }))
+}
+
+/** The household's task lists become exactly these, in this order (position 0 first). */
+export async function replaceTaskLists(
+  db: Db,
+  householdId: HouseholdId,
+  lists: { googleTaskListId: string; displayName: string }[],
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.query(`DELETE FROM task_lists WHERE household_id = $1`, [householdId])
+    for (const [position, list] of lists.entries()) {
+      await tx.query(
+        `INSERT INTO task_lists (household_id, google_tasklist_id, display_name, position) VALUES ($1, $2, $3, $4)`,
+        [householdId, list.googleTaskListId, list.displayName, position],
+      )
+    }
+  })
+}
+
 // ---------- Photos ----------
 
 interface PhotoRow {

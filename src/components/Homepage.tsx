@@ -130,8 +130,8 @@ export default function Homepage() {
         <section className="home-section home-privacy">
           <h2>Private by design</h2>
           <p className="home-section-lede">
-            Simply Display only reads what it needs to show your household’s display, and never changes anything in
-            your Google account.
+            Simply Display only reads what it needs to show your household’s display. The one change it ever makes in
+            your Google account is marking a task done when someone ticks it off.
           </p>
           <ul>
             <li>
@@ -149,6 +149,11 @@ export default function Homepage() {
             <li>
               <strong>Photos you pick:</strong> only the photos you choose in the Google Photos Picker. Simply Display
               can’t see the rest of your library.
+            </li>
+            <li>
+              <strong>Google Tasks:</strong> the names of your task lists, so you can choose which ones the display
+              shows, and the open tasks on those lists. Ticking an item off on the display marks it completed in Google
+              Tasks; Simply Display never creates, edits or deletes your tasks.
             </li>
           </ul>
         </section>

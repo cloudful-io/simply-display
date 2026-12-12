@@ -190,7 +190,7 @@ Each step can ship on its own while single-household mode keeps working.
 - More than one owner per household.
 - Child profiles (chores, per-child views); members stay as tags.
 - Billing and subscriptions.
-- Chores, lists and meal plans.
+- Chores, lists and meal plans. (Lists were added later from Google Tasks: #77, #78.)
 - Native apps; the product stays a web app added to the home screen.
 
 ## Decisions

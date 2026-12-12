@@ -15,7 +15,8 @@ A single Next.js application, hosted on Vercel and deployed from GitHub. It has 
 | Google Photos Picker API (`photospicker.googleapis.com`) | The owner picks photos in Google's Picker; the server reads the picked items and downloads each once, sized by Google |
 | Vercel Blob (private store) | The screen-sized copies of picked photos, encrypted, one folder per household; read only by the server |
 | Google Calendar API (`www.googleapis.com/calendar/v3`) | Server lists the owner's calendars and fetches events with their read-only grant, cached a minute per household |
-| Google OAuth (`accounts.google.com`, `oauth2.googleapis.com`) | Owner sign-in, the calendar grant, and refreshing access tokens |
+| Google Tasks API (`tasks.googleapis.com/tasks/v1`) | Server lists the owner's task lists and reads open tasks on the chosen ones, cached a minute per household (#77). The scope could also write; the app only ever marks a task done or not done (#78) |
+| Google OAuth (`accounts.google.com`, `oauth2.googleapis.com`) | Owner sign-in, the calendar, photos and tasks grant, and refreshing access tokens |
 | Open-Meteo forecast (`api.open-meteo.com`) | Browser fetches current, daily (15 days) and hourly (7 days) weather in one request (no key) |
 | Open-Meteo geocoding (`geocoding-api.open-meteo.com`) | Browser searches city names for the ad hoc city search (no key) |
 | BigDataCloud reverse geocoding | Browser looks up the town name for the tablet's location, rounded to ~1 km (no key) |
@@ -24,12 +25,13 @@ A single Next.js application, hosted on Vercel and deployed from GitHub. It has 
 
 ```mermaid
 flowchart LR
-  T[Tablet browser] -->|/api/photos, /api/calendar, /api/pair| S[Next.js server]
+  T[Tablet browser] -->|/api/photos, /api/calendar, /api/lists, /api/pair| S[Next.js server]
   O[Owner's browser] -->|/signin, /settings, /devices, /pair/approve| S
   S --> PG[Postgres]
   S --> PP[Google Photos Picker API]
   S --> VB[Vercel Blob, encrypted photo copies]
   S --> GCA[Google Calendar API]
+  S --> GTA[Google Tasks API]
   S --> GO[Google OAuth]
   T --> OM[Open-Meteo forecast + geocoding]
   T --> BDC[BigDataCloud reverse geocoding]
@@ -46,7 +48,7 @@ flowchart LR
 | `src/app/api/auth/[...nextauth]` | Auth.js routes (sign-in, Google callback, sign-out, session), rate-limited per IP address | Auth.js |
 | `src/app/signin/page.tsx`, `src/app/account/page.tsx` | "Sign in with Google" (afterwards it returns to `?next=` only if that's the approval page, otherwise `/account`); the owner's household (name, signed-in email) with cards for the display, Settings (calendar and photo counts), Devices (paired tablet count) and pairing. After a household is deleted, the sign-in page says so (`?deleted=`), and links to Google's permissions page if revoking failed. | Server actions |
 | `src/components/OwnerHeader.tsx`, `src/components/Brand.tsx` | The header on the owner's pages (`/account`, `/settings`, `/devices`, `/pair/approve`): the app icon linking to `/account`, Household · Settings · Devices (the current page marked), **Pair a tablet** and **Sign out** (a server action). These pages and the homepage share the brand mark and the `brand-page` / `brand-bar` styles | Server action (sign-out) |
-| `src/app/settings/` | The household's settings, in four tabs (the hash names the tab: `#calendars`, `#photos`, `#weather`, `#household`). **Calendars**: connect Google Calendar, or reconnect it; tick up to 6 of the owner's calendars and put them in order (with a filter when there are many); family members and nicknames. **Photos**: connect Google Photos, pick or replace photos, thumbnails of the copies; slideshow timing. **Weather**: units and fallback location. **Household**: delete the household, confirmed by typing its name. Members, weather and timing each save on their own, keeping the other parts as saved. Settings are validated with a message per field; other stored settings are kept. | Server actions `connectCalendars`, `saveCalendars`, `connectPhotos`, `startPicking`, `importPicked`, `saveSettings`, `deleteHouseholdAction` |
+| `src/app/settings/` | The household's settings, in five tabs (the hash names the tab: `#calendars`, `#lists`, `#photos`, `#weather`, `#household`). **Calendars**: connect Google Calendar, or reconnect it; tick up to 6 of the owner's calendars and put them in order (with a filter when there are many); family members and nicknames. **Lists**: connect Google Tasks, or reconnect it; tick up to 6 of the owner's task lists and put them in order (the same picker as calendars, `OrderedPicker`). **Photos**: connect Google Photos, pick or replace photos, thumbnails of the copies; slideshow timing. **Weather**: units and fallback location. **Household**: delete the household, confirmed by typing its name. Members, weather and timing each save on their own, keeping the other parts as saved. Settings are validated with a message per field; other stored settings are kept. | Server actions `connectCalendars`, `saveCalendars`, `connectTasks`, `saveTaskLists`, `connectPhotos`, `startPicking`, `importPicked`, `saveSettings`, `deleteHouseholdAction` |
 | `src/app/pair/` | The unpaired tablet's screen: a pairing code, a QR code for the approval page, and a fresh code when it expires. Checks every 3 seconds whether the code was approved, then opens the display. A note says to add the site to the home screen first and pair from its icon, linking `/tablet-setup`. | `/api/pair/start`, `/api/pair/status` |
 | `src/app/pair/approve/` | The owner approves a tablet's code (typed, or filled in from the QR code's `?code=`) and names it. A wrong, expired or used code says "That code didn't match". Signed-out owners sign in first and come back with the code. The "Tablet paired" message links `/tablet-setup` and says to pair again from the icon if the tablet is then added to an iPad's home screen. | Server action `approveTablet` |
 | `src/app/devices/` | The household's tablets that haven't been removed: name, paired date and last seen (in the owner's time zone), with **Rename** and **Remove** (which revokes the device). Links `/tablet-setup`. | Server actions `renameTablet`, `removeTablet` |
@@ -59,6 +61,7 @@ flowchart LR
 | `src/app/manifest.ts`, `src/app/icon.svg`, `src/app/apple-icon.png`, `public/icons/` | The web app manifest (`start_url: /pair`, full screen) and icons, all drawn from `icon.svg`: the SVG favicon, a 180 px apple-touch-icon with a full-bleed tile (iOS rounds it), and 192 and 512 px PNGs plus a maskable 512 px PNG with the artwork inside the safe zone | Static files |
 | `src/app/api/photos` | Lists the household's picked photos (an empty list when none are picked) | `GET` → `{ photos: Photo[] }` |
 | `src/app/api/photos/[id]` | Reads one of the household's photo copies from private Blob storage and decrypts it. 404 for another household's photo; cached by the browser for a year (a copy never changes) | `GET` → image |
+| `src/app/api/lists` | The household's chosen Google Tasks lists, in order, with their open tasks; tags from the family members in its settings; `notice: "no-lists"` when none are chosen | `GET` → `ListsView`; 502 only when no list loads, or when Google no longer accepts the grant (`reconnect: true` for the owner only) |
 | `src/app/api/calendar` | Builds three days from the household's chosen Google calendars through the Calendar API and tags events with the family members in its settings; `notice: "no-calendars"` when none are chosen | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads, or when Google no longer accepts the owner's grant (the owner's response adds `reconnect: true`; a tablet's doesn't) |
 | `src/app/page.tsx` | Reads the household's display settings (or the defaults) and renders the display | `ClientConfig` |
 | `next.config.ts` | Security headers on every response (see Security and privacy); hides `X-Powered-By` | HTTP headers |
@@ -91,9 +94,12 @@ flowchart LR
 | `photoSettings.ts`, `photoChoice.ts` | The settings page's Photos section: what's missing to set it up, whether Photos is connected, how many photos there are; `MAX_PHOTOS` |
 | `calendar.ts` | The calendar shapes, HTML-to-text for notes, `MAX_DAY_OFFSET`, the query window, and `buildViewFromEvents`, which sorts events into days in the tablet's time zone |
 | `googleCalendar.ts` | The Google Calendar API: refreshing access tokens, the owner's calendar list, events with repeats expanded by Google (all pages), mapping them to `CalendarEvent`, and the caches (access tokens 50 minutes; each calendar's events for about a minute, fetched once for the whole 90-day range so every page and tablet shares it). A refused grant or a missing scope is a `GoogleAccessError` |
+| `googleTasks.ts` | The Google Tasks API: the owner's task lists, one page (100) of a list's open tasks, mapping them to `ListTask` (sub-tasks after their parent, due dates as days, member tags), and each list's cache (about a minute). Reads only (#77) |
+| `householdLists.ts` | A household's lists: its chosen task lists in order, through its grant. One failing list is marked not loaded; a refused grant fails the whole request |
+| `taskListSettings.ts`, `taskListChoice.ts` | The settings page's Lists section: connection state (needs the Tasks scope, not just calendar access), the owner's lists (chosen first), saving a choice (at most 6, only the owner's own lists, names taken from Google) |
 | `householdCalendar.ts` | A household's view: its chosen Google calendars in order, through its grant. One failing calendar is marked "didn't load"; a refused grant fails the whole request |
 | `calendarSettings.ts`, `calendarChoice.ts` | The settings page's Calendars section: connection state, the owner's calendars (chosen first, in order), saving a choice (at most 6, only the owner's own calendars, names taken from Google) |
-| `googleScopes.ts` | The read-only calendar scopes asked for when connecting calendars |
+| `googleScopes.ts` | The scopes asked for when connecting each Google feature: read-only calendar and Photos Picker scopes, and the Tasks scope (`tasks`, which can write; the app only marks tasks done) |
 | `monitoring.ts`, `src/instrumentation.ts` | Server errors (pages, API routes, server actions, the proxy) logged by Next.js's `onRequestError` as one JSON line in Vercel's runtime logs (`"event":"request_error"`): method, path without its query, route, error name, message (300 characters at most) and React's digest. Never headers, cookies or query strings |
 | `crypto.ts` | AES-256-GCM encryption with `ENCRYPTION_KEY`: Google refresh tokens, and photo copies bound to their storage key (so a copy moved elsewhere won't decrypt). During a key rotation, values under `ENCRYPTION_KEY_PREVIOUS` still open; `reencryptBytes` moves one to the current key |
 | `keyRotation.ts` | `npm run rotate-key` (`scripts/rotate-key.mts`): re-encrypts every Google refresh token, and moves every photo to new files, still under the previous key; reports counts and failures, never values; safe to run again |
@@ -125,9 +131,9 @@ Server configuration is environment variables. On Vercel they're set for Product
 | --- | --- | --- |
 | `DATABASE_URL` | Yes | Postgres connection string. Set in production, for the Production environment only, by the Neon Postgres store connected to the Vercel project |
 | `AUTH_SECRET` | Yes | Encrypts owner session cookies; at least 32 characters (`openssl rand -base64 32`). Without it, `DATABASE_URL` or the Google client settings, the app answers 503 |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes | Google OAuth web client for owner sign-in and the calendar grant (#18). Production on Vercel and the owner's `.env.local` only. Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://display.cloudful.io/api/auth/callback/google`. The consent screen's authorized domain is `cloudful.io`, verified in Google Search Console (a Domain property, by DNS TXT record); its home page, privacy policy and terms are on `https://display.cloudful.io/`. The Google Cloud project needs the Google Calendar API enabled |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes | Google OAuth web client for owner sign-in and the calendar grant (#18). Production on Vercel and the owner's `.env.local` only. Redirect URLs: `http://localhost:3000/api/auth/callback/google` and `https://display.cloudful.io/api/auth/callback/google`. The consent screen's authorized domain is `cloudful.io`, verified in Google Search Console (a Domain property, by DNS TXT record); its home page, privacy policy and terms are on `https://display.cloudful.io/`. The Google Cloud project needs the Google Calendar and Google Tasks APIs enabled, and the consent screen lists the `tasks` scope (sensitive) |
 | `BLOB_READ_WRITE_TOKEN` | To pick photos | Token of a **private** Vercel Blob store, where copies of picked photos are kept. Vercel sets it when a Blob store is connected to the project; copy it to `.env.local` to pick photos locally. The Google Cloud project also needs the Google Photos Picker API enabled |
-| `ENCRYPTION_KEY` | To connect calendars and pick photos | Encrypts the owners' Google refresh tokens in the database: 32 random bytes in base64 (`openssl rand -base64 32`). Without it the settings page says calendars can't be connected. Changing it without rotating makes stored grants and photo copies unreadable. To rotate, see [Rotating the encryption key](#rotating-the-encryption-key). Also needed to pick photos |
+| `ENCRYPTION_KEY` | To connect calendars and Google Tasks, and pick photos | Encrypts the owners' Google refresh tokens in the database: 32 random bytes in base64 (`openssl rand -base64 32`). Without it the settings page says calendars can't be connected. Changing it without rotating makes stored grants and photo copies unreadable. To rotate, see [Rotating the encryption key](#rotating-the-encryption-key). Also needed to pick photos |
 | `ENCRYPTION_KEY_PREVIOUS` | Only while rotating | The key being replaced. Values encrypted with it still open until `npm run rotate-key` has re-encrypted them; then remove it |
 
 ## Deployment
@@ -149,6 +155,8 @@ Server configuration is environment variables. On Vercel they're set for Product
 - **`CalendarDay`:** `{ date: "YYYY-MM-DD", events: CalendarEvent[] }`.
 - **`CalendarEvent`:** title, location, calendar name and index (color), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, family members tagged with `@Name` (indexes into the household's members; the tags are matched on the server and tag-only lines removed from the notes), reminders (≤ 10; minutes before the start or a fixed instant).
 - **`Forecast`:** current conditions, 15 daily entries, and 168 hourly points (temperature, weather code, day/night, chance and amount of precipitation, wind, gusts, direction).
+- **`ListsView`:** `{ lists: { name, ok, tasks: ListTask[] }[], notice? }`, in the chosen order. `notice: "no-lists"` means none are chosen.
+- **`ListTask`:** id, title, notes (plain text, tag-only lines removed), due date (`YYYY-MM-DD` or null; Google keeps no due time), parent id for a sub-task (listed after its parent), and member indexes.
 - **`ClientConfig`:** temperature unit, fallback location, idle and slide seconds, family members (name and badge label). It contains no secrets.
 - **Pairing code:** 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no `0/O`, `1/I/L`), shown as `K7P-4QD` and read in any case, with or without the hyphen. Stored in `pairing_codes` as a SHA-256 hash, with a hash of the tablet's nonce, an expiry 10 minutes out and, once approved, the device it created.
 
@@ -159,6 +167,7 @@ Server configuration is environment variables. On Vercel they're set for Product
 | Photo list | Every hour | None (each copy is cached by the browser for a year) |
 | Forecast | Every 15 minutes and when the page becomes visible | None |
 | Calendar | Every 5 minutes, on every page change, and when the page becomes visible | Each calendar's events are cached in server memory for about a minute per instance, so edits show within a few minutes |
+| Lists | Read by the display's Lists tab (#78) | Each list's open tasks are cached in server memory for about a minute, shared by the household's tablets |
 | Town name | When the location changes by more than ~1 km | `localStorage` (`sd:place-name:v2`) |
 | Last location | Each successful location read (reused for up to 1 h) | `localStorage` (`sd:last-location`) |
 
@@ -248,6 +257,13 @@ sequenceDiagram
 - The owner ticks up to 6 calendars and orders them; they're saved to `calendars` with their position, which sets the legend order and colors. Names come from Google (the owner's own name for a calendar if they set one).
 - If Google refuses the grant (revoked, or expired after six months unused), the calendar request answers 502. A tablet keeps its last good calendar with "Calendar may be out of date"; the owner's display adds **Reconnect Google**, and the settings page says access stopped working, with a **Reconnect Google** button. Reconnecting replaces the grant and starts fresh caches.
 - Only Google calendars are shown. iCal addresses were planned (#17) but dropped with single-household mode (#31); a calendar from elsewhere can be subscribed to in Google Calendar and then chosen like any other.
+
+### Connecting Google Tasks
+
+- On the settings page's **Lists** tab, **Connect Google Tasks** asks for the `tasks` scope the same way as calendars (#77): added to what was granted before, offline, with consent shown. The grant's stored scopes then include it; without it the tab offers to connect.
+- Google has no narrower scope that can mark a task completed, so `tasks` could also create, edit and delete tasks. The app only reads task lists and open tasks, and (with #78) changes a task's status; nothing else in the code writes to Google Tasks.
+- The owner ticks up to 6 lists and orders them; they're saved to `task_lists`. Tasks themselves are never stored: the server reads them when tablets refresh and caches each list for about a minute.
+- A refused grant works as for calendars: a tablet keeps its last good lists, and only the owner is told to reconnect.
 
 ### Deleting a household
 

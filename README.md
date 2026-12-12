@@ -10,14 +10,14 @@ On the dashboard:
 ## Using it
 
 1. Open [display.cloudful.io](https://display.cloudful.io) on your phone or computer and tap **Sign in with Google**. The first sign-in creates your household.
-2. In **Settings**, connect Google Calendar and choose up to 6 calendars, add family members, connect Google Photos and pick photos, and set your weather units and a fallback location.
+2. In **Settings**, connect Google Calendar and choose up to 6 calendars, add family members, connect Google Tasks and choose up to 6 lists, connect Google Photos and pick photos, and set your weather units and a fallback location.
 3. On the tablet, open `display.cloudful.io`, add it to the home screen, open it from the new icon and tap **Pair a display** (or go straight to `display.cloudful.io/pair`). It shows a pairing code and a QR code: scan it with your phone (or open **Pair a tablet** from your account page), approve the code and name the tablet. Pair from the home-screen icon: on an iPad, a home-screen app keeps its own sign-ins, separate from Safari.
 
 Manage tablets on the **Devices** page. Deleting the household (Settings → Household) removes its data and asks Google to revoke the app's access.
 
 ## Running it yourself
 
-The app needs Postgres, a Google OAuth client with the Google Calendar API and the Google Photos Picker API enabled, and a private Vercel Blob store for photo copies. Copy `.env.example` to `.env.local` and fill it in, then:
+The app needs Postgres, a Google OAuth client with the Google Calendar, Google Tasks and Google Photos Picker APIs enabled, and a private Vercel Blob store for photo copies. Copy `.env.example` to `.env.local` and fill it in, then:
 
 ```bash
 npm install

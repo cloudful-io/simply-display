@@ -2,8 +2,8 @@
  * Owner sign-in with Google. Sessions are encrypted JWT cookies holding the
  * owner's household id; the first sign-in creates the household. Sign-in asks Google for `openid`
  * and `email` only. Calendar access is asked for separately, when the owner connects calendars in
- * settings, and photo access when they connect Google Photos (`connectParams`). Those sign-ins return a
- * refresh token, which is stored encrypted.
+ * settings, photo access when they connect Google Photos, and task access when they connect Google Tasks
+ * (`connectParams`). Those sign-ins return a refresh token, which is stored encrypted.
  */
 import NextAuth from 'next-auth'
 import Google from 'next-auth/providers/google'
@@ -11,7 +11,7 @@ import { encryptSecret } from '@/lib/crypto'
 import { getDb } from '@/lib/db/client'
 import { signInOwner } from '@/lib/db/entry'
 import { saveGoogleGrant } from '@/lib/db/households'
-import { FEATURE_SCOPES, hasCalendarScopes, hasPhotosScopes, type GoogleFeature } from '@/lib/googleScopes'
+import { FEATURE_SCOPES, hasCalendarScopes, hasPhotosScopes, hasTasksScopes, type GoogleFeature } from '@/lib/googleScopes'
 
 export const SESSION_MAX_AGE = 30 * 24 * 60 * 60
 
@@ -23,7 +23,7 @@ declare module 'next-auth/jwt' {
 }
 
 /**
- * Authorization parameters for connecting calendars or photos: that feature's read-only scopes, added
+ * Authorization parameters for connecting calendars, photos or tasks: that feature's scopes, added
  * to those granted before (`include_granted_scopes`), offline so Google returns a refresh token, and
  * the consent screen every time so it returns one again on reconnecting.
  */
@@ -60,10 +60,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
         token.householdId = owner.householdId
         token.ownerId = owner.ownerId
         token.email = owner.email
-        // Connecting calendars or photos: keep the refresh token (encrypted). Its scopes include what was
+        // Connecting calendars, photos or tasks: keep the refresh token (encrypted). Its scopes include what was
         // granted before. A plain sign-in has no refresh token and leaves the grant alone.
         const scopes = account.scope?.split(' ') ?? []
-        if (account.refresh_token && (hasCalendarScopes(scopes) || hasPhotosScopes(scopes))) {
+        if (account.refresh_token && (hasCalendarScopes(scopes) || hasPhotosScopes(scopes) || hasTasksScopes(scopes))) {
           await saveGoogleGrant(await getDb(), owner.householdId, { encryptedRefreshToken: encryptSecret(account.refresh_token), scopes })
         }
       }

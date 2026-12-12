@@ -8,11 +8,11 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 
 - A photo frame that runs unattended for weeks.
 - Glanceable weather and upcoming appointments with one tap, and more detail one tap further.
-- Personal data (photos, calendar) visible only on the owner's devices.
+- Personal data (photos, calendar, lists) visible only on the owner's devices.
 
 ## Non-goals
 
-- Editing calendar events or managing photos from the display.
+- Editing calendar events or tasks, or managing photos, from the display (ticking a task off is the one exception, #78).
 - Multiple users or accounts (a design for offering the app to other households is proposed, not built; see Open questions).
 - Opening links or other apps from the display (it must stay on the display).
 
@@ -73,6 +73,14 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] Only Google calendars are shown; secret iCal addresses aren't supported (#31).
   - [x] If Google access is revoked or expires, tablets keep their last good calendar with "Calendar may be out of date"; the owner sees **Reconnect Google** on the display and on the settings page.
 
+### PR-7: Lists from Google Tasks
+- **Priority:** Should
+- **Acceptance criteria:**
+  - [x] The owner connects Google Tasks on the settings page's **Lists** tab (asked for then, not at sign-in), ticks up to 6 of their task lists and puts them in order (#77). Lists are added and edited in Google Tasks, not in Simply Display.
+  - [x] Tablets and the owner read the chosen lists' open tasks (up to 100 per list): title, notes, due date and sub-tasks, with `@Name` tags in the title or notes shown as member badges. Each list is read once a minute at most for all of a household's tablets.
+  - [x] If one list can't be loaded, the others still show. If Google access is revoked or expires, tablets keep their last good lists and the owner is told to reconnect.
+  - [ ] The display shows the lists on a Lists tab and lets anyone tick an item off, which marks it completed in Google Tasks (#78).
+
 ### PR-5: Access control
 - **Priority:** Must
 - **Acceptance criteria:**
@@ -131,5 +139,5 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 
 ## Out of scope
 
-- Writing to Google Photos or Google Calendar.
+- Writing to Google Photos or Google Calendar, and changing Google Tasks beyond marking a task done or not done.
 - Push notifications or sound.
