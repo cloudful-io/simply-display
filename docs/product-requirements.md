@@ -60,9 +60,9 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Priority:** Must
 - **Acceptance criteria:**
   - [x] Lists events from the household's chosen Google Calendars, three days at a time starting today, in the tablet's time zone. Refreshes every 5 minutes.
-  - [x] Includes recurring events (with exclusions and moved occurrences), all-day and multi-day events; colours events by calendar.
-  - [x] With more than one calendar, a legend under the day arrows names each calendar (as Google names it) next to its colour. With one calendar there's no legend.
-  - [x] Family members listed on the **Calendars** tab (with optional nicknames) are tagged on an event by writing `@Name` in its description. Tagged events show each member's initial as a coloured badge before the title, a member legend names them, and the event details say who the event is for. Tags are matched case-insensitively, possessives count, email addresses and unknown tags are ignored, and tag-only lines are hidden from the notes.
+  - [x] Includes recurring events (with exclusions and moved occurrences), all-day and multi-day events; colors events by calendar.
+  - [x] With more than one calendar, a legend under the day arrows names each calendar (as Google names it) next to its color. With one calendar there's no legend.
+  - [x] Family members listed on the **Calendars** tab (with optional nicknames) are tagged on an event by writing `@Name` in its description. Tagged events show each member's initial as a colored badge before the title, a member legend names them, and the event details say who the event is for. Tags are matched case-insensitively, possessives count, email addresses and unknown tags are ignored, and tag-only lines are hidden from the notes.
   - [x] If one calendar can't be loaded, the others still show and the legend marks it "didn't load". Only when every calendar fails does the card show an error.
   - [x] Arrows (or a left/right swipe) step through later days three at a time, up to 90 days ahead; a Today button jumps back. "Today" and "Tomorrow" labels follow the real dates.
   - [x] Tapping an event shows its details: calendar, full date and time, whether it repeats, location, video-call link (as text), organizer, guests with their replies, reminders (e.g. "15 minutes before", "9:00 AM the day before"), and notes (Google's formatting flattened to plain text).
@@ -95,7 +95,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 
 - **Always on:** keeps the screen awake where the Screen Wake Lock API is available.
 - **Resilience:** keeps showing the last good data when a refresh fails, with a "may be out of date" note; while the calendar loads another range, the previous one stays visible, dimmed.
-- **Accessibility:** icon-only buttons have names for screen readers and hover tooltips; every chart has a keyboard readout and a table view; colour is never the only way to tell things apart (chart legends and labels, calendar names in the legend, initials in member badges); chart and badge colours pass colour-blind separation checks against the panel background, and badge letters have at least 5.3:1 contrast.
+- **Accessibility:** icon-only buttons have names for screen readers and hover tooltips; every chart has a keyboard readout and a table view; color is never the only way to tell things apart (chart legends and labels, calendar names in the legend, initials in member badges); chart and badge colors pass color-blind separation checks against the panel background, and badge letters have at least 5.3:1 contrast.
 - **Touch:** icon buttons are 40–44 px; text buttons ("Today", "My location") are about 35 px; swipes don't also open the event they start on.
 - **Privacy:** location sent to third-party services is rounded to about 1 km; event notes are shown as plain text only; member tags are read on the server and tag-only lines are not sent to the tablet.
 - **Security:** strict browser security headers (content policy limited to the services the app uses, no framing), a gate that is private by default, and a development server reachable only from the developer's computer. Owner sessions are encrypted cookies, only Google accounts with a verified email can sign in, and the household a request belongs to is set by the server, never by the browser.

@@ -1,4 +1,4 @@
-// Small line icons that take the surrounding text colour.
+// Small line icons that take the surrounding text color.
 
 const base = {
   viewBox: '0 0 24 24',

@@ -179,7 +179,7 @@ Issue: #19
 
 **Acceptance criteria**
 
-- [ ] Without `DATABASE_URL`, behaviour and tests are unchanged.
+- [ ] Without `DATABASE_URL`, behavior and tests are unchanged.
 - [ ] Migrations run on a fresh database and are repeatable.
 - [ ] A test shows that a query for one household can't return another household's rows.
 

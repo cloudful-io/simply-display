@@ -72,9 +72,9 @@ flowchart LR
 | `HourlyDetail`, `HourlyChart` | 72-hour view in 24-hour pages; temperature, precipitation and wind charts as hand-drawn SVG; tap/drag and keyboard readout; table view |
 | `Agenda` | Calendar polling, paging by offset (arrows, swipe, Today); member legend and calendar legend (with "didn't load" marks); event rows with member badges; opens `EventDetail` |
 | `EventDetail` | One event's full details: calendar, when, repeats, who it's for, reminders, location, video link, organizer, guests, notes |
-| `MemberBadges` | Initial badges for tagged family members, their colours, and screen-reader names ("For Mia and Leo") |
+| `MemberBadges` | Initial badges for tagged family members, their colors, and screen-reader names ("For Mia and Leo") |
 | `hooks.ts` | `usePolling` (keeps last good data, refreshes when the page becomes visible), `useNow`, `useWakeLock`, `getJson` (on 401 goes to `/pair`: a removed tablet's cookie is cleared with the 401, and `/` would show the homepage) |
-| `icons.tsx` | Inline SVG line icons in the text colour |
+| `icons.tsx` | Inline SVG line icons in the text color |
 | `PageViews` | Vercel Web Analytics on every page (production builds only): cookieless page-view counts, with query strings and fragments removed before sending |
 
 ### Shared logic (`src/lib`, unit-tested in `tests/`)
@@ -142,9 +142,9 @@ Server configuration is environment variables. On Vercel they're set for Product
 
 - **`Photo`:** the copy's URL (`/api/photos/<id>`), width, height. Copies are already sized for a screen.
 - **`CalendarView`:** `{ days: CalendarDay[], calendars: CalendarSource[], notice? }`. `notice: "no-calendars"` means none are chosen; the card then says "No calendars selected" and to choose them in Settings.
-- **`CalendarSource`:** `{ index, name, ok }`, one per configured calendar, in configuration order. `ok` is false when it couldn't be loaded this time; `index` matches `CalendarEvent.calendarIndex`, so colours don't shift when a calendar fails.
+- **`CalendarSource`:** `{ index, name, ok }`, one per configured calendar, in configuration order. `ok` is false when it couldn't be loaded this time; `index` matches `CalendarEvent.calendarIndex`, so colors don't shift when a calendar fails.
 - **`CalendarDay`:** `{ date: "YYYY-MM-DD", events: CalendarEvent[] }`.
-- **`CalendarEvent`:** title, location, calendar name and index (colour), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, family members tagged with `@Name` (indexes into the household's members; the tags are matched on the server and tag-only lines removed from the notes), reminders (≤ 10; minutes before the start or a fixed instant).
+- **`CalendarEvent`:** title, location, calendar name and index (color), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, family members tagged with `@Name` (indexes into the household's members; the tags are matched on the server and tag-only lines removed from the notes), reminders (≤ 10; minutes before the start or a fixed instant).
 - **`Forecast`:** current conditions, 3 daily entries, and 72 hourly points (temperature, weather code, day/night, chance and amount of precipitation, wind, gusts, direction).
 - **`ClientConfig`:** temperature unit, fallback location, idle and slide seconds, family members (name and badge label). It contains no secrets.
 - **Pairing code:** 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no `0/O`, `1/I/L`), shown as `K7P-4QD` and read in any case, with or without the hyphen. Stored in `pairing_codes` as a SHA-256 hash, with a hash of the tablet's nonce, an expiry 10 minutes out and, once approved, the device it created.
@@ -176,7 +176,7 @@ Server configuration is environment variables. On Vercel they're set for Product
 - The household's members (from the **Calendars** tab) become members with lowercase aliases (name plus nicknames). The browser receives only each member's name and badge label (the initial, or two letters where initials clash).
 - While building each event, the server looks for `@word` at the start of a word in the plain-text notes. A word matching a member's alias (any case, possessive allowed) tags the event; unknown words and email addresses are left alone.
 - A notes line made up only of tags is removed; a tag inside a sentence keeps its word without the `@`. Tags on a repeating event apply to every occurrence.
-- An event's `members` are indexes into the household's members, so a member's colour stays the same everywhere.
+- An event's `members` are indexes into the household's members, so a member's color stays the same everywhere.
 
 ### Reminders
 
@@ -242,7 +242,7 @@ sequenceDiagram
 
 - Sign-in asks only for `openid email`. On the settings page, **Connect Google Calendar** signs the owner in again through Auth.js with the read-only scopes `calendar.calendarlist.readonly` and `calendar.events.readonly`, `access_type=offline` and `prompt=consent`, so Google returns a refresh token. It uses the same redirect URL as sign-in.
 - Auth.js's `jwt` callback stores that refresh token in `google_grants`, encrypted with `ENCRYPTION_KEY`, with the scopes granted. A plain sign-in has no refresh token and leaves the grant alone. If the owner unticks calendar access on Google's consent screen, the grant lacks the scopes and the settings page asks to connect again.
-- The owner ticks up to 6 calendars and orders them; they're saved to `calendars` with their position, which sets the legend order and colours. Names come from Google (the owner's own name for a calendar if they set one).
+- The owner ticks up to 6 calendars and orders them; they're saved to `calendars` with their position, which sets the legend order and colors. Names come from Google (the owner's own name for a calendar if they set one).
 - If Google refuses the grant (revoked, or expired after six months unused), the calendar request answers 502. A tablet keeps its last good calendar with "Calendar may be out of date"; the owner's display adds **Reconnect Google**, and the settings page says access stopped working, with a **Reconnect Google** button. Reconnecting replaces the grant and starts fresh caches.
 - Only Google calendars are shown. iCal addresses were planned (#17) but dropped with single-household mode (#31); a calendar from elsewhere can be subscribed to in Google Calendar and then chosen like any other.
 
@@ -309,7 +309,7 @@ sequenceDiagram
 | Framework | Next.js 16 (App Router, `proxy.ts`), React 19, TypeScript | Server routes and UI in one deployable app; first-class on Vercel |
 | Weather and place search | Open-Meteo | Free, no key; hourly data in the same request as the forecast |
 | Town name | BigDataCloud reverse geocoding | Free, keyless, meant for browser use |
-| Charts | Hand-drawn SVG, no chart library | Three small charts; full control over touch readout, labels and colours |
+| Charts | Hand-drawn SVG, no chart library | Three small charts; full control over touch readout, labels and colors |
 | State | React state and refs only | Small app; no global store needed |
 | Lint, types and tests | ESLint (`eslint-config-next`), `tsc`, Vitest | |
 | Owner sign-in | Auth.js v5 (`next-auth@5.0.0-beta.32`, pinned) with the Google provider, JWT sessions | Named in the design; sessions need no extra tables. Pinned because v5 is still a beta |
@@ -357,8 +357,8 @@ sequenceDiagram
 
 ### Accessibility and compatibility
 
-- Icon-only buttons have accessible names and tooltips. Charts have keyboard readout and a table view, and series are identified by legend and labels as well as colour.
-- Calendar colours are named in the calendar legend; member badges carry initials and a screen-reader label. Badge colours are validated against the card surface for colour-blind separation, with dark letters at ≥ 5.3:1.
+- Icon-only buttons have accessible names and tooltips. Charts have keyboard readout and a table view, and series are identified by legend and labels as well as color.
+- Calendar colors are named in the calendar legend; member badges carry initials and a screen-reader label. Badge colors are validated against the card surface for color-blind separation, with dark letters at ≥ 5.3:1.
 - Location and the screen wake lock need HTTPS (or `localhost`).
 - Dark theme only, designed for a landscape tablet. It stacks into one column in portrait or below 820 px wide.
 
@@ -375,7 +375,7 @@ sequenceDiagram
 | Calendar paging on the server by day offset | Accepted | Recurrence expansion stays server-side; the browser never receives Google tokens |
 | Session counter for dashboard resets | Accepted | Resets pop-ups and paging on return to photos without effects that set state |
 | Background tap returns to photos | Accepted | Replaced the "Show photos" button; a small photos icon hints at it |
-| Load each calendar independently | Accepted | One broken or slow calendar no longer blanks the others; colour indexes stay fixed |
+| Load each calendar independently | Accepted | One broken or slow calendar no longer blanks the others; color indexes stay fixed |
 | Family members as `@Name` tags in event descriptions | Accepted | Works without Google accounts for children and keeps titles clean; avoids the duplicate events that one calendar per person would cause |
 | Reminders only from the feed's `VALARM` blocks | Superseded (#27) | The Calendar API provides Google's own notifications |
 | Strict security headers and a private-by-default gate | Accepted | From the security review: content policy, no framing, exact public paths, request timeouts |

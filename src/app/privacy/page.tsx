@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         <h2>Data we read from Google, and why</h2>
         <ul>
           <li>
-            <strong>Your email address and Google account ID</strong>, to sign you in and to recognise your account
+            <strong>Your email address and Google account ID</strong>, to sign you in and to recognize your account
             next time.
           </li>
           <li>

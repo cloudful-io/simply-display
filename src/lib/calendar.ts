@@ -4,7 +4,7 @@ export interface CalendarEvent {
   title: string
   location: string
   calendar: string
-  /** Index of the source calendar, for colouring. */
+  /** Index of the source calendar, for coloring. */
   calendarIndex: number
   allDay: boolean
   /** ISO instant for timed events, "YYYY-MM-DD" for all-day events. */
@@ -131,7 +131,7 @@ export function queryWindow(now: Date, startOffset: number, dayCount: number): {
 /**
  * Sort already-expanded events into `dayCount` days, starting `startOffset` days after the day
  * containing `now` in `timeZone` (0 = today). Calendars keep their position as their index (and
- * colour); one that is `null` is reported as not loaded while the others still show.
+ * color); one that is `null` is reported as not loaded while the others still show.
  */
 export function buildViewFromEvents(
   loaded: LoadedCalendar[],

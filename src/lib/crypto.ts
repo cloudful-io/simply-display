@@ -76,7 +76,7 @@ export function openBytes(
 ): { plaintext: Buffer; current: boolean } {
   const key = requireKey(env)
   const data = Buffer.from(stored)
-  if (data.length < 1 + IV_BYTES + TAG_BYTES || data[0] !== VERSION) throw new Error('Unrecognised encrypted value')
+  if (data.length < 1 + IV_BYTES + TAG_BYTES || data[0] !== VERSION) throw new Error('Unrecognized encrypted value')
   try {
     return { plaintext: decryptWith(key, data, context), current: true }
   } catch (error) {
