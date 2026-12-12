@@ -1,6 +1,7 @@
 /** How the display orders and labels list items. Pure, so it runs in the browser and in tests. */
 import { addDays } from './dates'
 import type { ListTask } from './googleTasks'
+import type { ListsView } from './householdLists'
 
 /**
  * Items with a due date first, earliest first; then the rest in Google's order. Sub-tasks stay right after
@@ -27,3 +28,27 @@ export function dueLabel(due: string | null, today: string, locale?: string): { 
 
 /** How long a ticked item stays, crossed out with Undo, before it leaves the list. */
 export const UNDO_MS = 5000
+
+/**
+ * Open items due today and overdue, across the chosen lists, against the tablet's today. Items ticked off on
+ * this tablet (`done`) no longer count, even before the next refresh. Sub-tasks count on their own.
+ */
+export function dueCounts(view: ListsView | null, today: string, done: (taskId: string) => boolean = () => false) {
+  const counts = { overdue: 0, today: 0 }
+  for (const list of view?.lists ?? []) {
+    for (const task of list.tasks) {
+      if (!task.due || done(task.id)) continue
+      if (task.due < today) counts.overdue++
+      else if (task.due === today) counts.today++
+    }
+  }
+  return counts
+}
+
+/** The slideshow's note: "2 due today", "1 overdue · 2 today", "1 overdue"; null when nothing is due. */
+export function dueNote({ overdue, today }: { overdue: number; today: number }): string | null {
+  if (overdue && today) return `${overdue} overdue · ${today} today`
+  if (overdue) return `${overdue} overdue`
+  if (today) return `${today} due today`
+  return null
+}

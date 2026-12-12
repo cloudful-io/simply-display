@@ -31,11 +31,19 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 }
 .slide-time { font-size: 3.5rem; font-weight: 300; line-height: 1; }
 .slide-date { font-size: 1.1rem; opacity: 0.85; margin-top: 6px; }
-.slide-weather {
+.slide-corner {
   position: absolute; top: max(20px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-width: calc(100% - 48px);
+}
+.slide-weather {
   display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px;
   background: rgba(0, 0, 0, 0.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   font-size: 1.4rem; font-weight: 600; line-height: 1.3; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+.slide-due {
+  padding: 4px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font-size: 1.05rem; font-weight: 600; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); white-space: nowrap;
 }
 
 /* ---------- Dashboard ---------- */
@@ -307,9 +315,9 @@ button.wd-row:hover, button.wd-row:focus-visible { background: rgba(255, 255, 25
 .legal .legal-nav { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); }
 
 /* Hide slideshow overlays behind the dashboard so they don't show through. */
-.slide-clock, .slide-weather, .slideshow-error { transition: opacity 0.5s ease; }
+.slide-clock, .slide-corner, .slideshow-error { transition: opacity 0.5s ease; }
 .display[data-mode='dashboard'] .slide-clock,
-.display[data-mode='dashboard'] .slide-weather,
+.display[data-mode='dashboard'] .slide-corner,
 .display[data-mode='dashboard'] .slideshow-error { opacity: 0; }
 
 /* ---------- Hourly detail ---------- */

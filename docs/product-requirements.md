@@ -83,6 +83,7 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
   - [x] Each list is a card. Items with a due date come first, earliest first, labeled **Overdue**, **Today**, **Tomorrow** or the date (in words, not color alone); the rest keep Google's order; sub-tasks are indented under their parent; `@Name` tags show as member badges.
   - [x] Tapping an item ticks it off in Google Tasks: it's crossed out with **Undo** for 5 seconds, then leaves the list. A tick that fails puts the item back with a message. The tap that wakes the dashboard ticks nothing.
   - [x] Tablets check the lists every minute; after a tick the server reads that list afresh.
+  - [x] While the photos play, a note under the weather chip says what's due: "2 due today", "1 overdue · 2 today" (#79). It counts open items on the chosen lists against the tablet's own day, updates on refresh and when an item is ticked off, uses no extra requests, and hides when nothing is due and while the dashboard is open.
 
 ### PR-5: Access control
 - **Priority:** Must

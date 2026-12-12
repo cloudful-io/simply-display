@@ -6,8 +6,8 @@ import type { ListsView } from '@/lib/householdLists'
 import type { CitySearchResult, CurrentWeather } from '@/lib/weather'
 import Weather from './Weather'
 import Agenda from './Agenda'
-import { getJson, useNow, usePolling } from './hooks'
-import Lists from './Lists'
+import { useNow } from './hooks'
+import Lists, { type ListTicks } from './Lists'
 import { PhotosIcon } from './icons'
 
 interface Props {
@@ -19,13 +19,14 @@ interface Props {
   session: number
   isWakingTap: () => boolean
   onLocalWeather: (weather: CurrentWeather) => void
+  /** The household's lists as last polled, and items ticked off on this tablet. */
+  lists: { data: ListsView | null; error: string | null; reconnect: boolean }
+  ticks: ListTicks
 }
 
 // Taps inside these keep the dashboard: the cards (the whole calendar column counts, so a
 // swipe between day cards doesn't leave), controls, and pop-ups with their backdrops.
 const KEEP_DASHBOARD = '.card, .agenda, .lists, .dash-tabs, button, a, input, label, [role="dialog"], .overlay-backdrop, .city-search-backdrop'
-
-const loadLists = () => getJson<ListsView>('/api/lists')
 
 export default function Dashboard({
   config,
@@ -36,10 +37,10 @@ export default function Dashboard({
   session,
   isWakingTap,
   onLocalWeather,
+  lists,
+  ticks,
 }: Props) {
   const now = useNow(1000)
-  // The household's lists, checked every minute (the server shares one read per list among its tablets).
-  const lists = usePolling(loadLists, 60 * 1000)
   const hasLists = Boolean(lists.data && lists.data.notice !== 'no-lists' && lists.data.lists.length > 0)
   // Calendar or Lists. Like the pop-ups, it goes back to the calendar when the display returns to photos.
   const [tab, setTab] = useState({ id: 'calendar' as 'calendar' | 'lists', session })
@@ -84,7 +85,7 @@ export default function Dashboard({
         </div>
         {hasLists && showing === 'lists' && lists.data ? (
           <div id="dash-panel-lists" role="tabpanel" aria-labelledby="dash-tab-lists">
-            <Lists view={lists.data} error={lists.error} reconnect={lists.reconnect} members={config.familyMembers} isWakingTap={isWakingTap} />
+            <Lists view={lists.data} error={lists.error} reconnect={lists.reconnect} members={config.familyMembers} ticks={ticks} isWakingTap={isWakingTap} />
           </div>
         ) : null}
       </div>

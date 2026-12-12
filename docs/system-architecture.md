@@ -71,9 +71,9 @@ flowchart LR
 
 | Component | Responsibility |
 | --- | --- |
-| `Display` | Switches between slideshow and dashboard; idle timer; wake lock; the "session" counter and waking-tap guard (see flows); holds the weather card's latest reading for the tablet's location and passes it to `Slideshow` |
-| `Slideshow` | Shuffled cross-fading photos (the household's copies, already sized), clock overlay and a weather chip (icon and temperature, top right) once a reading is in; with no photos, just the clock and the chip. Both overlays fade out while the dashboard is open |
-| `Dashboard` | Clock, weather card, calendar, photos hint icon; with lists chosen, the **Calendar \| Lists** switch (reset to Calendar with the session) and the lists polling (every minute); a tap on the background (outside cards, the calendar and lists columns, controls and pop-ups) returns to photos |
+| `Display` | Switches between slideshow and dashboard; idle timer; wake lock; the "session" counter and waking-tap guard (see flows); holds the weather card's latest reading for the tablet's location and passes it to `Slideshow`; polls the lists (every minute) and keeps the items ticked off on this tablet (`useListTicks`), for the dashboard's Lists tab and the slideshow's due note |
+| `Slideshow` | Shuffled cross-fading photos (the household's copies, already sized), clock overlay and a weather chip (icon and temperature, top right) once a reading is in; with no photos, just the clock and the chip. Under the chip, a due note ("2 due today", "1 overdue · 2 today") counts open list items due today or overdue on the tablet's own day, from the lists the display already polls, less items ticked off here; hidden when none (#79). The overlays fade out while the dashboard is open |
+| `Dashboard` | Clock, weather card, calendar, photos hint icon; with lists chosen, the **Calendar \| Lists** switch (reset to Calendar with the session); a tap on the background (outside cards, the calendar and lists columns, controls and pop-ups) returns to photos |
 | `Lists` | One card per chosen list: items ordered by `orderTasks` (dated first, then Google's order, sub-tasks indented), due labels, member badges; tapping ticks an item off through `/api/lists/status`, crossed out with Undo for 5 seconds, then hidden until refreshes stop showing it |
 | `Weather` | Location, town name, forecast polling, ad hoc city; pages the days 3 at a time (arrows, swipe, Today; days 8–15 marked less certain); opens `CitySearch` and `HourlyDetail` (on a tapped day's page); reports the current reading for the tablet's own location (never a searched city) through `onLocalWeather`, so the slideshow needs no requests of its own |
 | `CitySearch` | Debounced (300 ms, 2+ characters) city search, 8 results |
@@ -169,7 +169,7 @@ Server configuration is environment variables. On Vercel they're set for Product
 | Photo list | Every hour | None (each copy is cached by the browser for a year) |
 | Forecast | Every 15 minutes and when the page becomes visible | None |
 | Calendar | Every 5 minutes, on every page change, and when the page becomes visible | Each calendar's events are cached in server memory for about a minute per instance, so edits show within a few minutes |
-| Lists | Every minute and when the page becomes visible, while the dashboard is up (#78) | Each list's open tasks are cached in server memory for about a minute, shared by the household's tablets |
+| Lists | Every minute and when the page becomes visible, in both modes, for the Lists tab and the slideshow's due note (#78, #79) | Each list's open tasks are cached in server memory for about a minute, shared by the household's tablets |
 | Town name | When the location changes by more than ~1 km | `localStorage` (`sd:place-name:v2`) |
 | Last location | Each successful location read (reused for up to 1 h) | `localStorage` (`sd:last-location`) |
 
