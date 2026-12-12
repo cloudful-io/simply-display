@@ -6,7 +6,7 @@ The video Google's reviewers watch to approve Simply Display's permissions (#30)
 
 ## Before you record
 
-- **Use a demo Google account**, not your family's. Give it 2–3 calendars with a few events this week (for example "Soccer practice", "Lunch with Grandma", "Piano lesson") 5–10 photos in Google Photos, and a Google Tasks list named "Groceries" with 4–5 items (for example "Milk", "Bread", "Apples"), one of them due today. The video then shows no private family data.
+- **Use a demo Google account**, not your family's. Give it 2–3 calendars with a few events this week (for example "Soccer practice", "Lunch with Grandma", "Piano lesson") 5–10 photos in Google Photos, and a Google Tasks list named "Groceries" with 4–5 items (for example "Milk", "Bread", "Apples"), with "Bread" due today (the scene ticks off "Milk", so the slideshow still has one item due). The video then shows no private family data.
 - **Remove Simply Display's access** from that account first (myaccount.google.com → Security → Third-party connections), so the consent screen appears in full.
 - **Two browser windows side by side:** the left one is the owner (phone or computer), the right one plays the tablet. Use a private window for the tablet so it has no session.
 - **Recording:** on a Mac, press Cmd+Shift+5 → Record Selected Portion. Use 1920×1080 if you can, with browser zoom at 110–125% so text is readable.
@@ -77,7 +77,7 @@ Click **Continue**. Simply Display opens **My Household**.
 
 **Scope shown:** `tasks`
 
-**Do:** go back to **Settings** → **Lists**. Click **Connect Google Tasks** and approve (pause on Google's screen). Tick **Groceries** and click **Save lists**. Open the display, tap the screen, and switch the right-hand column to **Lists**. Tick off "Milk". In a separate tab, open Google Tasks (tasks.google.com) and show "Milk" under **Completed**.
+**Do:** go back to **Settings** → **Lists**. Click **Connect Google Tasks** and approve (pause on Google's screen). Tick **Groceries** and click **Save lists**. Open the display, tap the screen, and switch the right-hand column to **Lists**. Tick off "Milk"; it's crossed out with **Undo**, then leaves the list. Tap outside the cards to return to the photos, and point out the note under the weather chip ("1 due today"). In a separate tab, open Google Tasks (tasks.google.com) and show "Milk" under **Completed**.
 
 **Caption:**
 > Permission: create, edit, organize and delete your tasks.

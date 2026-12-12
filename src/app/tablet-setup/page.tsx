@@ -30,7 +30,7 @@ export default function TabletSetupPage() {
             address bar, and after a restart one tap brings the display back.
           </li>
           <li>
-            <strong>Stay on Wi-Fi.</strong> The display refreshes photos, calendars and the weather in the background.
+            <strong>Stay on Wi-Fi.</strong> The display refreshes photos, calendars, lists and the weather in the background.
             If the Wi-Fi drops, it keeps showing what it last loaded.
           </li>
         </ol>
@@ -100,8 +100,8 @@ export default function TabletSetupPage() {
             the home screen to bring the display back; it stays paired.
           </li>
           <li>
-            <strong>Showing the calendar:</strong> tap the screen for the calendar and weather. It goes back to photos on
-            its own after a short while.
+            <strong>Showing the calendar:</strong> tap the screen for the calendar and weather, or switch to{' '}
+            <strong>Lists</strong> to tick items off. It goes back to photos on its own after a short while.
           </li>
         </ul>
 

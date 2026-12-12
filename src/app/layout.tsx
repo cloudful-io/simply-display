@@ -4,7 +4,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Simply Display',
-  description: 'Always-on photo frame with weather and calendar',
+  description: 'Always-on photo frame with weather, calendar and lists',
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'Simply Display' },
   robots: { index: false, follow: false },
 }
