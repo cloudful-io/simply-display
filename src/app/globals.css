@@ -186,20 +186,45 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .legal h2 { margin: 32px 0 8px; font-size: 1.2rem; font-weight: 600; }
 .legal p, .legal ul, .legal ol { margin: 0 0 12px; }
 /* ---------- Public homepage ---------- */
-.home { position: fixed; inset: 0; overflow-y: auto; -webkit-user-select: text; user-select: text; line-height: 1.55;
+.brand-page { position: fixed; inset: 0; overflow-y: auto; line-height: 1.55;
   background: radial-gradient(1200px 600px at 80% -10%, rgba(96, 165, 250, 0.16), transparent 60%),
     radial-gradient(900px 500px at -10% 30%, rgba(251, 191, 36, 0.08), transparent 60%), #05070b; }
-.home main, .home-bar, .home-footer { max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+.brand-bar { max-width: 1120px; margin: 0 auto; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand-name { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; color: var(--text); text-decoration: none; }
+.brand-mark { width: 28px; height: 28px; }
+.brand-bar nav { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+.brand-bar nav a { color: var(--text); text-decoration: none; opacity: 0.8; }
+.brand-bar nav a:hover, .brand-bar nav a[aria-current='page'] { opacity: 1; }
+.brand-bar nav .brand-pill { opacity: 1; padding: 7px 14px; border-radius: 999px; background: #f5f5f5; color: #000; font-weight: 600; }
+.brand-bar nav .brand-pill:hover { background: #fff; }
+.owner-bar nav a[aria-current='page']:not(.brand-pill) { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.owner-bar form { display: contents; }
+.owner-bar .owner-signout { font: inherit; background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.owner-bar .owner-signout:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.4); }
+/* Owner pages inside .brand-page: the page scrolls, not the old fixed panels. */
+.brand-page .settings, .brand-page .login { position: static; min-height: 0; }
+.brand-page .settings { padding: 16px 24px 64px; }
+.brand-page .login { padding: 24px 24px 64px; place-items: start center; }
+.owner { max-width: 1120px; margin: 0 auto; padding: 16px 24px 64px; }
+.owner h1 { margin: 0; font-size: clamp(1.8rem, 3.5vw, 2.6rem); font-weight: 600; letter-spacing: -0.01em; }
+.owner-sub { margin: 6px 0 0; color: var(--muted); }
+.owner-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 32px; }
+.owner-card { display: flex; flex-direction: column; gap: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 22px; color: var(--text); text-decoration: none; transition: border-color 0.15s ease, background 0.15s ease; }
+.owner-card:hover { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.09); }
+.owner-card-icon { font-size: 1.6rem; }
+.owner-card h2 { margin: 8px 0 0; font-size: 1.15rem; font-weight: 600; }
+.owner-card p { margin: 0; color: rgba(245, 245, 245, 0.7); }
+.owner-card .owner-card-meta { color: #93c5fd; font-size: 0.9rem; margin-top: 6px; }
+.owner-missing { margin-top: 24px; color: #f87171; }
+@media (max-width: 700px) {
+  .owner-cards { grid-template-columns: 1fr; }
+  .owner-bar nav { gap: 14px; }
+}
+.home { -webkit-user-select: text; user-select: text; }
+.home main, .home-footer { max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
 .home a { color: #93c5fd; }
 .home h1, .home h2, .home h3 { margin: 0; letter-spacing: -0.01em; }
-.home-bar { display: flex; align-items: center; justify-content: space-between; padding-top: 20px; padding-bottom: 20px; }
-.home-brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; }
-.home-mark { width: 28px; height: 28px; }
-.home-bar nav, .home-footer nav { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
-.home-bar nav a { color: var(--text); text-decoration: none; opacity: 0.8; }
-.home-bar nav a:hover { opacity: 1; }
-.home .home-bar .home-bar-pair { opacity: 1; padding: 7px 14px; border-radius: 999px; background: #f5f5f5; color: #000; font-weight: 600; }
-.home .home-bar .home-bar-pair:hover { background: #fff; }
+.home-footer nav { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
 
 .home-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 56px; align-items: center; padding: 48px 0 72px; }
 .home-eyebrow { margin: 0 0 14px; color: #fbbf24; font-weight: 600; font-size: 0.9rem; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -261,7 +286,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
   .home-agenda { position: relative; right: auto; margin: -28px 8px 0 auto; width: min(300px, 88%); }
 }
 @media (max-width: 480px) {
-  .home-bar .home-bar-pair { display: none; }
+  .home .brand-bar .home-bar-pair { display: none; }
 }
 @media (min-width: 901px) and (max-width: 1080px) {
   .home-features { grid-template-columns: repeat(2, minmax(0, 1fr)); }

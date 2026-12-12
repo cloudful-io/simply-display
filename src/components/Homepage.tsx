@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { BrandMark } from './Brand'
 
 /**
  * The demo video's YouTube id (shown unlisted, from youtube-nocookie.com); empty hides the video.
@@ -42,13 +43,13 @@ const FEATURES = [
 /** The public homepage at `/` for visitors with no household. */
 export default function Homepage() {
   return (
-    <div className="home">
-      <header className="home-bar">
-        <span className="home-brand">
+    <div className="brand-page home">
+      <header className="brand-bar">
+        <span className="brand-name">
           <BrandMark /> Simply Display
         </span>
         <nav>
-          <Link className="home-bar-pair" href="/pair">
+          <Link className="brand-pill home-bar-pair" href="/pair">
             Pair a display
           </Link>
           <Link href="/signin">Sign in</Link>
@@ -169,19 +170,6 @@ export default function Homepage() {
         </nav>
       </footer>
     </div>
-  )
-}
-
-/** The app icon, drawn inline. */
-function BrandMark() {
-  return (
-    <svg className="home-mark" viewBox="0 0 64 64" aria-hidden>
-      <rect width="64" height="64" rx="12" fill="#111" />
-      <rect x="10" y="14" width="44" height="32" rx="4" fill="none" stroke="#fff" strokeWidth="4" />
-      <circle cx="24" cy="26" r="4" fill="#fbbf24" />
-      <path d="M14 42l12-10 8 7 6-5 10 8z" fill="#60a5fa" />
-      <rect x="26" y="50" width="12" height="4" rx="2" fill="#fff" />
-    </svg>
   )
 }
 
