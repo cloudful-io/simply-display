@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { ClientConfig } from '@/lib/config'
-import { describeWeatherCode, fetchForecast, fetchPlaceName, type CitySearchResult, type Forecast } from '@/lib/weather'
+import { describeWeatherCode, fetchForecast, fetchPlaceName, type CitySearchResult, type CurrentWeather, type Forecast } from '@/lib/weather'
 import { usePolling } from './hooks'
 import { LocationIcon, SearchIcon, WeatherIcon } from './icons'
 import CitySearch from './CitySearch'
@@ -90,9 +90,11 @@ interface Props {
   session: number
   /** True for the tap that woke the dashboard, which must not also open things. */
   isWakingTap: () => boolean
+  /** Told the current weather at the tablet's own location (never a searched city), for the slideshow. */
+  onLocalWeather?: (weather: CurrentWeather) => void
 }
 
-export default function Weather({ config, city, onCityChange, session, isWakingTap }: Props) {
+export default function Weather({ config, city, onCityChange, session, isWakingTap, onLocalWeather }: Props) {
   const { place, error: locationError } = useLocation(config.fallbackLocation)
   const placeName = usePlaceName(place)
   const [searchSession, setSearchSession] = useState<number | null>(null)
@@ -114,6 +116,11 @@ export default function Weather({ config, city, onCityChange, session, isWakingT
   const { data, error } = usePolling(target ? load : null, 15 * 60 * 1000)
   // Ignore the previous place's forecast while the new one loads.
   const forecast = data?.key === targetKey ? data.forecast : null
+  // Only the tablet's own location goes to the slideshow; a failed refresh keeps the last reading there.
+  const local = !city && forecast ? forecast.current : null
+  useEffect(() => {
+    if (local) onLocalWeather?.(local)
+  }, [local, onLocalWeather])
   const windUnit = config.temperatureUnit === 'fahrenheit' ? 'mph' : 'km/h'
   const precipUnit = config.temperatureUnit === 'fahrenheit' ? 'in' : 'mm'
   const title = city ? city.name : placeName || 'Weather'

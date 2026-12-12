@@ -45,6 +45,8 @@ export interface Forecast {
   hourly: HourlyPoint[]
 }
 
+export type CurrentWeather = Forecast['current']
+
 interface OpenMeteoResponse {
   current: {
     temperature_2m: number
