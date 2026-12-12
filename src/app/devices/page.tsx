@@ -45,6 +45,9 @@ export default async function DevicesPage() {
               display.cloudful.io/pair), then <Link href="/pair/approve">enter the code it shows</Link>.
             </p>
           )}
+          <p className="settings-help devices-setup">
+            Keep each tablet on all day: <Link href="/tablet-setup">tablet setup</Link>.
+          </p>
         </article>
       </main>
     </div>

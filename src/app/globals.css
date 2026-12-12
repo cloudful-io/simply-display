@@ -156,6 +156,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .approve label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 0.9rem; }
 .approve .approve-code { font-size: 1.6rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .approve [aria-invalid='true'] { border-color: #f87171; }
+.devices-setup { margin-top: 18px; }
 .devices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
 .device { border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
 .device-rename { display: flex; gap: 10px; flex-wrap: wrap; }

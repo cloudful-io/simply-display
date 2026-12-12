@@ -16,6 +16,10 @@ export default function ApproveForm({ code }: { code: string }) {
           “{state.paired}” is paired. It switches to the display within a few seconds.
         </p>
         <p>
+          To keep it on all day, see <Link href="/tablet-setup">setting up your tablet</Link>. If you then add it to an
+          iPad’s home screen, pair it once more from the icon.
+        </p>
+        <p>
           <Link href="/devices">See your devices</Link> · <Link href="/pair/approve">Pair another tablet</Link>
         </p>
       </div>

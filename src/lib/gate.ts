@@ -47,6 +47,13 @@ const PUBLIC_PATHS = new Set([
   '/favicon.ico',
   '/manifest.webmanifest',
   '/icon.svg',
+  // Home-screen icons: iOS's apple-touch-icon (src/app/apple-icon.png) and the manifest's PNGs (public/icons).
+  '/apple-icon.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
+  // How to keep a tablet on as a display, for owners and tablets alike.
+  '/tablet-setup',
   // The homepage's demo clip and its poster (public/demo).
   '/demo/simply-display.webm',
   '/demo/simply-display-poster.jpg',
