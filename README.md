@@ -9,9 +9,9 @@ On the dashboard:
 
 ## Using it
 
-1. Open [display.cloudful.io](https://display.cloudful.io/signin) on your phone or computer and sign in with Google. The first sign-in creates your household.
+1. Open [display.cloudful.io](https://display.cloudful.io) on your phone or computer and tap **Sign in with Google**. The first sign-in creates your household.
 2. In **Settings**, connect Google Calendar and choose up to 6 calendars, add family members, connect Google Photos and pick photos, and set your weather units and a fallback location.
-3. On the tablet, open `display.cloudful.io`. It shows a pairing code and a QR code: scan it with your phone (or open **Pair a tablet** from your account page), approve the code and name the tablet.
+3. On the tablet, open `display.cloudful.io` and tap **Pair a display** (or go straight to `display.cloudful.io/pair`). It shows a pairing code and a QR code: scan it with your phone (or open **Pair a tablet** from your account page), approve the code and name the tablet.
 
 Manage tablets on the **Devices** page. Deleting the household (Settings → Household) removes its data and asks Google to revoke the app's access.
 

@@ -4,7 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Simply Display',
     short_name: 'Display',
-    start_url: '/',
+    // A paired tablet on /pair goes on to the display; an unpaired one gets a code.
+    start_url: '/pair',
     display: 'fullscreen',
     background_color: '#000000',
     theme_color: '#000000',

@@ -122,7 +122,7 @@ The owner's **Devices** page lists each tablet with its name, when it was paired
 
 ### Request flow
 
-- `src/proxy.ts` accepts either an owner session or a device token, and attaches the household id to the request. Requests with neither go to `/pair` (tablets) or `/signin` (people).
+- `src/proxy.ts` accepts either an owner session or a device token, and attaches the household id to the request. Requests with neither go to `/signin` (people); `/` shows them the public homepage, and a tablet whose token stopped working goes to `/pair`.
 - The `/api/calendar` and `/api/photos` routes read the household id and that household's settings, never environment variables.
 - Calendar events come from the Google Calendar API's events list (with recurring events expanded), mapped to the existing `CalendarEvent` shape. The colour legend, member badges, reminders and paging stay as they are.
 - Cache each household's calendar responses briefly (for example 60 seconds). This keeps Google API quota use down when several tablets refresh at once.

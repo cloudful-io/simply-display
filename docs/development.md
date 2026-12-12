@@ -24,7 +24,7 @@
 
 ## Local database
 
-The app needs Postgres: without `DATABASE_URL`, `AUTH_SECRET` and the Google client settings, every page except the legal pages answers 503 naming what's missing.
+The app needs Postgres: without `DATABASE_URL`, `AUTH_SECRET` and the Google client settings, every page except the homepage and legal pages answers 503 naming what's missing.
 
 - The tests don't need a database server: they run a real Postgres engine in-process (PGlite).
 - To try migrations against a real database, run Postgres locally (Homebrew `postgresql@14` or newer, or Docker), create a database, and run:

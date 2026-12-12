@@ -73,9 +73,9 @@ export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { cache: 'no-store' })
   const body = await res.json().catch(() => ({}))
   if (res.status === 401) {
-    // A full reload through the proxy, which picks the way back in: the token login (single household),
-    // or pairing for a tablet that was removed.
-    window.location.replace(new URL('/', window.location.href))
+    // A removed tablet (its cookie is cleared with this answer) goes back to pairing; `/` would now
+    // be the public homepage.
+    window.location.replace(new URL('/pair', window.location.href))
     throw new Error('Signed out')
   }
   if (!res.ok) throw new RequestError(body.error ?? `Request failed (${res.status})`, body.reconnect === true)

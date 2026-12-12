@@ -61,7 +61,7 @@ export function householdConfigProblem(env: NodeJS.ProcessEnv = process.env): st
 /**
  * Owners sign in with Google, and paired tablets send a device token; either way
  * requests carry their household id. A tablet's token opens the display and its APIs, never the
- * owner's pages. An unpaired (or removed) tablet opening the display is sent to the pairing screen.
+ * owner's pages. Visitors with neither see the public homepage at `/`; a removed tablet is sent to the pairing screen.
  */
 export function householdGate(input: {
   pathname: string
@@ -70,11 +70,14 @@ export function householdGate(input: {
   householdId: string | null
   /** From a paired tablet's device token (not revoked). */
   deviceHouseholdId?: string | null
+  /** The request carried a device token that no longer works (removed tablet, or a malformed token). */
+  staleDevice?: boolean
 }): GateDecision {
   const { pathname, householdId } = input
   const deviceHouseholdId = input.deviceHouseholdId ?? null
   if (PUBLIC_PATHS.has(pathname)) return { action: 'allow' }
-  if (input.configProblem) return { action: 'unavailable', message: input.configProblem }
+  // Without a household, `/` is the public homepage, which needs no database or sign-in.
+  if (input.configProblem) return pathname === '/' ? { action: 'allow' } : { action: 'unavailable', message: input.configProblem }
   if (pathname === '/signin') return householdId ? { action: 'redirect', to: '/account' } : { action: 'allow' }
   if (isSignInPath(pathname)) return { action: 'allow' }
   // A paired tablet has nothing to pair; it goes back to the display.
@@ -85,9 +88,11 @@ export function householdGate(input: {
   if (householdId) return { action: 'allow', householdId, viewer: 'owner' }
   if (deviceHouseholdId && !isOwnerOnly(pathname)) return { action: 'allow', householdId: deviceHouseholdId, viewer: 'device' }
   if (isApi(pathname)) return { action: 'unauthorized' }
-  // The display is what a tablet opens; the other pages are for people. The approval page is often
-  // reached by scanning a tablet's QR code, so sign-in comes back to it with the code.
-  if (pathname === '/') return { action: 'redirect', to: '/pair' }
+  // `/` is the display for a household, and the public homepage for anyone else. A tablet whose
+  // token just stopped working goes back to pairing rather than to the homepage.
+  if (pathname === '/') return input.staleDevice ? { action: 'redirect', to: '/pair' } : { action: 'allow' }
+  // The approval page is often reached by scanning a tablet's QR code, so sign-in comes back to it
+  // with the code.
   return pathname === APPROVAL_PATH ? { action: 'redirect', to: '/signin', returnHere: true } : { action: 'redirect', to: '/signin' }
 }
 

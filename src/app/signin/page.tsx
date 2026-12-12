@@ -65,7 +65,7 @@ export default async function SignInPage({
         {error ? <p className="login-error">{ERRORS[error] ?? 'Sign-in didn’t complete. Please try again.'}</p> : null}
         <button type="submit">Sign in with Google</button>
         <p className="login-legal">
-          <Link href="/privacy">Privacy policy</Link> · <Link href="/terms">Terms</Link>
+          <Link href="/">About</Link> · <Link href="/privacy">Privacy policy</Link> · <Link href="/terms">Terms</Link>
         </p>
       </form>
     </main>

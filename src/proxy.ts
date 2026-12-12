@@ -37,7 +37,7 @@ async function household(request: NextRequest): Promise<{ decision: GateDecision
     }
   }
   return {
-    decision: householdGate({ pathname, configProblem, householdId, deviceHouseholdId: device?.householdId ?? null }),
+    decision: householdGate({ pathname, configProblem, householdId, deviceHouseholdId: device?.householdId ?? null, staleDevice }),
     device,
     staleDevice,
   }
