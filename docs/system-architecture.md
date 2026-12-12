@@ -61,6 +61,7 @@ flowchart LR
 | `src/app/manifest.ts`, `src/app/icon.svg`, `src/app/apple-icon.png`, `public/icons/` | The web app manifest (`start_url: /pair`, full screen) and icons, all drawn from `icon.svg`: the SVG favicon, a 180 px apple-touch-icon with a full-bleed tile (iOS rounds it), and 192 and 512 px PNGs plus a maskable 512 px PNG with the artwork inside the safe zone | Static files |
 | `src/app/api/photos` | Lists the household's picked photos (an empty list when none are picked) | `GET` → `{ photos: Photo[] }` |
 | `src/app/api/photos/[id]` | Reads one of the household's photo copies from private Blob storage and decrypts it. 404 for another household's photo; cached by the browser for a year (a copy never changes) | `GET` → image |
+| `src/app/api/lists/status` | Marks an item done, or open again for Undo, for the owner and paired tablets (#78). Only on the household's chosen lists, only the task's status; same-origin requests only (the `Origin` header must match); rate-limited per household and per IP address; drops the list's cache | `POST { listId, taskId, completed }` → `{ ok: true }`; 400 bad body, 403 other origin, 404 not on a chosen list, 429, 502 (`reconnect: true` for the owner only) |
 | `src/app/api/lists` | The household's chosen Google Tasks lists, in order, with their open tasks; tags from the family members in its settings; `notice: "no-lists"` when none are chosen | `GET` → `ListsView`; 502 only when no list loads, or when Google no longer accepts the grant (`reconnect: true` for the owner only) |
 | `src/app/api/calendar` | Builds three days from the household's chosen Google calendars through the Calendar API and tags events with the family members in its settings; `notice: "no-calendars"` when none are chosen | `GET ?tz=<IANA>&offset=<0-90>` → `CalendarView`; 400 for a bad `tz` or `offset`; 502 only when no calendar loads, or when Google no longer accepts the owner's grant (the owner's response adds `reconnect: true`; a tablet's doesn't) |
 | `src/app/page.tsx` | Reads the household's display settings (or the defaults) and renders the display | `ClientConfig` |
@@ -72,7 +73,8 @@ flowchart LR
 | --- | --- |
 | `Display` | Switches between slideshow and dashboard; idle timer; wake lock; the "session" counter and waking-tap guard (see flows); holds the weather card's latest reading for the tablet's location and passes it to `Slideshow` |
 | `Slideshow` | Shuffled cross-fading photos (the household's copies, already sized), clock overlay and a weather chip (icon and temperature, top right) once a reading is in; with no photos, just the clock and the chip. Both overlays fade out while the dashboard is open |
-| `Dashboard` | Clock, weather card, calendar, photos hint icon; a tap on the background (outside cards, calendar column, controls and pop-ups) returns to photos |
+| `Dashboard` | Clock, weather card, calendar, photos hint icon; with lists chosen, the **Calendar \| Lists** switch (reset to Calendar with the session) and the lists polling (every minute); a tap on the background (outside cards, the calendar and lists columns, controls and pop-ups) returns to photos |
+| `Lists` | One card per chosen list: items ordered by `orderTasks` (dated first, then Google's order, sub-tasks indented), due labels, member badges; tapping ticks an item off through `/api/lists/status`, crossed out with Undo for 5 seconds, then hidden until refreshes stop showing it |
 | `Weather` | Location, town name, forecast polling, ad hoc city; pages the days 3 at a time (arrows, swipe, Today; days 8–15 marked less certain); opens `CitySearch` and `HourlyDetail` (on a tapped day's page); reports the current reading for the tablet's own location (never a searched city) through `onLocalWeather`, so the slideshow needs no requests of its own |
 | `CitySearch` | Debounced (300 ms, 2+ characters) city search, 8 results |
 | `HourlyDetail`, `HourlyChart` | 7-day view in 24-hour pages, opening on page 0 or a tapped day's page; temperature, precipitation and wind charts as hand-drawn SVG; tap/drag and keyboard readout; table view |
@@ -94,7 +96,7 @@ flowchart LR
 | `photoSettings.ts`, `photoChoice.ts` | The settings page's Photos section: what's missing to set it up, whether Photos is connected, how many photos there are; `MAX_PHOTOS` |
 | `calendar.ts` | The calendar shapes, HTML-to-text for notes, `MAX_DAY_OFFSET`, the query window, and `buildViewFromEvents`, which sorts events into days in the tablet's time zone |
 | `googleCalendar.ts` | The Google Calendar API: refreshing access tokens, the owner's calendar list, events with repeats expanded by Google (all pages), mapping them to `CalendarEvent`, and the caches (access tokens 50 minutes; each calendar's events for about a minute, fetched once for the whole 90-day range so every page and tablet shares it). A refused grant or a missing scope is a `GoogleAccessError` |
-| `googleTasks.ts` | The Google Tasks API: the owner's task lists, one page (100) of a list's open tasks, mapping them to `ListTask` (sub-tasks after their parent, due dates as days, member tags), and each list's cache (about a minute). Reads only (#77) |
+| `googleTasks.ts` | The Google Tasks API: the owner's task lists, one page (100) of a list's open tasks, mapping them to `ListTask` (sub-tasks after their parent, due dates as days, member tags), and each list's cache (about a minute). The one write is `setTaskStatus`, which sends only the status (#78); `forgetTasks` drops a list's cache after it |
 | `householdLists.ts` | A household's lists: its chosen task lists in order, through its grant. One failing list is marked not loaded; a refused grant fails the whole request |
 | `taskListSettings.ts`, `taskListChoice.ts` | The settings page's Lists section: connection state (needs the Tasks scope, not just calendar access), the owner's lists (chosen first), saving a choice (at most 6, only the owner's own lists, names taken from Google) |
 | `householdCalendar.ts` | A household's view: its chosen Google calendars in order, through its grant. One failing calendar is marked "didn't load"; a refused grant fails the whole request |
@@ -155,7 +157,7 @@ Server configuration is environment variables. On Vercel they're set for Product
 - **`CalendarDay`:** `{ date: "YYYY-MM-DD", events: CalendarEvent[] }`.
 - **`CalendarEvent`:** title, location, calendar name and index (color), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, family members tagged with `@Name` (indexes into the household's members; the tags are matched on the server and tag-only lines removed from the notes), reminders (≤ 10; minutes before the start or a fixed instant).
 - **`Forecast`:** current conditions, 15 daily entries, and 168 hourly points (temperature, weather code, day/night, chance and amount of precipitation, wind, gusts, direction).
-- **`ListsView`:** `{ lists: { name, ok, tasks: ListTask[] }[], notice? }`, in the chosen order. `notice: "no-lists"` means none are chosen.
+- **`ListsView`:** `{ lists: { id, name, ok, tasks: ListTask[] }[], notice? }` (`id` is Google's list id, which ticking needs), in the chosen order. `notice: "no-lists"` means none are chosen.
 - **`ListTask`:** id, title, notes (plain text, tag-only lines removed), due date (`YYYY-MM-DD` or null; Google keeps no due time), parent id for a sub-task (listed after its parent), and member indexes.
 - **`ClientConfig`:** temperature unit, fallback location, idle and slide seconds, family members (name and badge label). It contains no secrets.
 - **Pairing code:** 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no `0/O`, `1/I/L`), shown as `K7P-4QD` and read in any case, with or without the hyphen. Stored in `pairing_codes` as a SHA-256 hash, with a hash of the tablet's nonce, an expiry 10 minutes out and, once approved, the device it created.
@@ -167,7 +169,7 @@ Server configuration is environment variables. On Vercel they're set for Product
 | Photo list | Every hour | None (each copy is cached by the browser for a year) |
 | Forecast | Every 15 minutes and when the page becomes visible | None |
 | Calendar | Every 5 minutes, on every page change, and when the page becomes visible | Each calendar's events are cached in server memory for about a minute per instance, so edits show within a few minutes |
-| Lists | Read by the display's Lists tab (#78) | Each list's open tasks are cached in server memory for about a minute, shared by the household's tablets |
+| Lists | Every minute and when the page becomes visible, while the dashboard is up (#78) | Each list's open tasks are cached in server memory for about a minute, shared by the household's tablets |
 | Town name | When the location changes by more than ~1 km | `localStorage` (`sd:place-name:v2`) |
 | Last location | Each successful location read (reused for up to 1 h) | `localStorage` (`sd:last-location`) |
 
@@ -178,10 +180,10 @@ Server configuration is environment variables. On Vercel they're set for Product
 
 ### Dashboard state and resets
 
-- `Display` keeps a session counter that increases each time the display returns to photos. Pop-ups (city search, hourly view, event details) and calendar and weather paging record the session they were opened in (weather paging also records the place), and only show while it's current. So returning to photos resets everything without effects that reset state.
-- `Display` also exposes `isWakingTap()`, which is true for 600 ms after the dashboard appears. The dashboard background, the weather card and calendar events ignore taps during that time.
+- `Display` keeps a session counter that increases each time the display returns to photos. Pop-ups (city search, hourly view, event details), calendar and weather paging, and the Calendar | Lists switch record the session they were opened in (weather paging also records the place), and only show while it's current. So returning to photos resets everything without effects that reset state.
+- `Display` also exposes `isWakingTap()`, which is true for 600 ms after the dashboard appears. The dashboard background, the weather card, calendar events, the Calendar | Lists switch and list items ignore taps during that time.
 - Pop-ups sit outside the cards in the page structure, so tapping a pop-up's backdrop doesn't count as a tap on the card underneath.
-- A tap on the dashboard returns to photos unless it lands inside a card, the calendar column (so swipes between day cards don't leave), a button or link, or a pop-up and its backdrop.
+- A tap on the dashboard returns to photos unless it lands inside a card, the calendar or lists column (so swipes between day cards don't leave), a button, link or label, or a pop-up and its backdrop.
 
 ### Family member tags
 
@@ -261,7 +263,7 @@ sequenceDiagram
 ### Connecting Google Tasks
 
 - On the settings page's **Lists** tab, **Connect Google Tasks** asks for the `tasks` scope the same way as calendars (#77): added to what was granted before, offline, with consent shown. The grant's stored scopes then include it; without it the tab offers to connect.
-- Google has no narrower scope that can mark a task completed, so `tasks` could also create, edit and delete tasks. The app only reads task lists and open tasks, and (with #78) changes a task's status; nothing else in the code writes to Google Tasks.
+- Google has no narrower scope that can mark a task completed, so `tasks` could also create, edit and delete tasks. The app only reads task lists and open tasks, and changes a task's status; nothing else in the code writes to Google Tasks.
 - The owner ticks up to 6 lists and orders them; they're saved to `task_lists`. Tasks themselves are never stored: the server reads them when tablets refresh and caches each list for about a minute.
 - A refused grant works as for calendars: a tablet keeps its last good lists, and only the owner is told to reconnect.
 
@@ -345,7 +347,8 @@ sequenceDiagram
   - new pairing codes: 60 per IP address, 20 per tablet;
   - status checks: 1,200 per IP address, 400 per code;
   - approval attempts: 20 per IP address, 10 per code typed (every attempt counts, so a code can't be guessed);
-  - starting Google sign-in: 20 per IP address; the Auth.js routes: 60 per IP address.
+  - starting Google sign-in: 20 per IP address; the Auth.js routes: 60 per IP address;
+  - ticking list items off (and Undo): 300 per household, 300 per IP address.
 
   The IP address is the first `x-forwarded-for` entry, which Vercel sets; it's used only for these counts.
 - Paired tablets send their own device token (32 random bytes, stored only as a SHA-256 hash, rotated after 30 days), which opens only the display and its APIs; removing a tablet revokes its token.

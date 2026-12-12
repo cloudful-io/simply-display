@@ -1,8 +1,8 @@
 /**
  * The Google Tasks API: the owner's task lists, and the open tasks on a list mapped to `ListTask`.
  * Responses are cached per household for about a minute, so several tablets refreshing at once cost one
- * request per list. The app reads only; marking a task done comes with the display's Lists tab (#78), and
- * the app never creates, edits or deletes tasks.
+ * request per list. The only write is `setTaskStatus` (marking a task done, or open again, #78); the app never
+ * creates, edits or deletes tasks.
  */
 import { toPlainText } from './calendar'
 import { extractMemberTags, type FamilyMember } from './family'
@@ -23,10 +23,25 @@ const MAX_NAME = 80
 const MAX_TITLE = 200
 const MAX_NOTES = 1000
 
-/** A GET on the Tasks API. 401 and a missing scope are access errors, as for the Calendar API. */
-async function apiGet<T>(path: string, params: Record<string, string>, accessToken: string, fetchImpl: Fetch): Promise<T> {
+/** A task Google doesn't have on that list (deleted, moved, or never there). */
+export class TaskNotFound extends Error {
+  constructor() {
+    super('Google Tasks has no such task on that list')
+  }
+}
+
+/** A request to the Tasks API. 401 and a missing scope are access errors, as for the Calendar API. */
+async function apiRequest<T>(
+  path: string,
+  params: Record<string, string>,
+  accessToken: string,
+  fetchImpl: Fetch,
+  write?: { method: 'PATCH'; body: unknown },
+): Promise<T> {
   const res = await fetchImpl(`${API}${path}?${new URLSearchParams(params)}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+    method: write?.method ?? 'GET',
+    headers: { Authorization: `Bearer ${accessToken}`, ...(write ? { 'Content-Type': 'application/json' } : {}) },
+    body: write ? JSON.stringify(write.body) : undefined,
     cache: 'no-store',
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
@@ -34,6 +49,7 @@ async function apiGet<T>(path: string, params: Record<string, string>, accessTok
   const body = (await res.json().catch(() => ({}))) as { error?: { errors?: { reason?: string }[]; message?: string } }
   const reason = body.error?.errors?.[0]?.reason
   if (res.status === 401) throw new ApiUnauthorized()
+  if (res.status === 404 || (res.status === 400 && reason === 'invalid')) throw new TaskNotFound()
   if (res.status === 403 && (reason === 'insufficientPermissions' || /scope/i.test(body.error?.message ?? ''))) {
     throw new GoogleAccessError('Tasks access was not granted')
   }
@@ -57,7 +73,7 @@ export async function fetchTaskLists(accessToken: string, fetchImpl: Fetch = fet
   const out: GoogleTaskListChoice[] = []
   let pageToken: string | undefined
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
-    const body = await apiGet<TaskListsResponse>(
+    const body = await apiRequest<TaskListsResponse>(
       '/users/@me/lists',
       { maxResults: String(LIST_PAGE_SIZE), fields: 'nextPageToken,items(id,title)', ...(pageToken ? { pageToken } : {}) },
       accessToken,
@@ -105,7 +121,7 @@ export interface ListTask {
 
 /** One list's open tasks, up to MAX_TASKS, as Google returns them. */
 export async function fetchTasks(accessToken: string, listId: string, fetchImpl: Fetch = fetch): Promise<GoogleTask[]> {
-  const body = await apiGet<{ items?: GoogleTask[] }>(
+  const body = await apiRequest<{ items?: GoogleTask[] }>(
     `/lists/${encodeURIComponent(listId)}/tasks`,
     { maxResults: String(MAX_TASKS), showCompleted: 'false', showHidden: 'false', showDeleted: 'false', fields: TASK_FIELDS },
     accessToken,
@@ -140,9 +156,36 @@ function mapTask(task: GoogleTask & { id: string }, family: FamilyMember[], ids:
   }
 }
 
+/**
+ * Marks a task done, or open again (Undo). The only change the app makes in Google Tasks: the request
+ * sends the task's status and nothing else, so its title, notes and due date can't be touched.
+ */
+export async function setTaskStatus(
+  accessToken: string,
+  listId: string,
+  taskId: string,
+  completed: boolean,
+  fetchImpl: Fetch = fetch,
+): Promise<void> {
+  // Reopening also clears the completion time, as Google's own apps do.
+  const body = completed ? { status: 'completed' } : { status: 'needsAction', completed: null }
+  await apiRequest<unknown>(
+    `/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`,
+    { fields: 'id,status' },
+    accessToken,
+    fetchImpl,
+    { method: 'PATCH', body },
+  )
+}
+
 // ---------- A household's lists ----------
 
 const taskPages = new TtlCache<GoogleTask[]>(CACHE_MS)
+
+/** Drops a list's cached tasks, after a tick, so the next read asks Google. */
+export function forgetTasks(google: HouseholdGoogle, listId: string): void {
+  taskPages.delete(`${google.grantKey}\n${listId}`)
+}
 
 /** One list's open tasks, from the cache when it's fresh. */
 export function cachedTasks(google: HouseholdGoogle, listId: string, fetchImpl: Fetch = fetch): Promise<GoogleTask[]> {

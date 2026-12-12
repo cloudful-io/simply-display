@@ -5,6 +5,7 @@ An always-on web page for a tablet. When idle it shows a slideshow of photos pic
 On the dashboard:
 
 - **Weather:** current conditions and 15 days for your town, three at a time: use the arrows or swipe to look ahead (days beyond the first week are marked as less certain). Tap the card, or a day, for hour-by-hour temperature, precipitation and wind (7 days), or search any city.
+- **Lists:** with Google Tasks connected, a Calendar | Lists switch shows the task lists you choose, such as a shopping list or chores, with items due soonest first. Tap an item to tick it off in Google Tasks (with Undo for a few seconds). Add and edit items in Google Tasks on your phone.
 - **Calendar:** the Google calendars you choose, with a color legend; family-member badges from `@Name` tags in event descriptions; three days at a time; use the arrows or swipe to browse up to 90 days ahead. Tap an event for its time, location, guests, reminders and notes.
 
 ## Using it

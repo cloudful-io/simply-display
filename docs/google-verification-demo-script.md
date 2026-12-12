@@ -79,8 +79,6 @@ Click **Continue**. Simply Display opens **My Household**.
 
 **Do:** go back to **Settings** → **Lists**. Click **Connect Google Tasks** and approve (pause on Google's screen). Tick **Groceries** and click **Save lists**. Open the display, tap the screen, and switch the right-hand column to **Lists**. Tick off "Milk". In a separate tab, open Google Tasks (tasks.google.com) and show "Milk" under **Completed**.
 
-Ticking off on the display comes with #78; record this scene once it's live.
-
 **Caption:**
 > Permission: create, edit, organize and delete your tasks.
 >

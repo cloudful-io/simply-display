@@ -51,7 +51,7 @@ describe('the gate with device tokens', () => {
     householdGate({ pathname, configProblem: null, householdId: owner, deviceHouseholdId: device })
 
   it("lets a paired tablet into the display and its APIs, carrying its household", () => {
-    for (const pathname of ['/', '/api/calendar', '/api/lists', '/api/photos']) {
+    for (const pathname of ['/', '/api/calendar', '/api/lists', '/api/lists/status', '/api/photos']) {
       expect(gate(pathname, A), pathname).toEqual({ action: 'allow', householdId: A, viewer: 'device' })
     }
   })

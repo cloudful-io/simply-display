@@ -1,5 +1,5 @@
 /**
- * Rate limits for pairing and sign-in. Fixed windows per key, counted in a store
+ * Rate limits for pairing, sign-in and ticking list items off. Fixed windows per key, counted in a store
  * every serverless instance shares (Postgres in production, memory in tests). Keys are hashes of
  * the limit's name and what it counts, so IP addresses and codes aren't stored as such.
  */
@@ -33,6 +33,9 @@ export const LIMITS = {
   /** Starting Google sign-in, and the Auth.js routes (callback, sign-out), per IP address. */
   signInPerIp: { name: 'sign-in:ip', max: 20, windowMs: MINUTES_10 },
   authRoutesPerIp: { name: 'auth-routes:ip', max: 60, windowMs: MINUTES_10 },
+  /** Ticking list items off (and Undo), per household and per IP address: a busy kitchen ticks a few dozen. */
+  taskStatusPerHousehold: { name: 'task-status:household', max: 300, windowMs: MINUTES_10 },
+  taskStatusPerIp: { name: 'task-status:ip', max: 300, windowMs: MINUTES_10 },
 } satisfies Record<string, Limit>
 
 export interface RateLimitStore {

@@ -81,3 +81,15 @@ export async function getJson<T>(url: string): Promise<T> {
   if (!res.ok) throw new RequestError(body.error ?? `Request failed (${res.status})`, body.reconnect === true)
   return body as T
 }
+
+/** POSTs JSON to one of the app's own APIs. Errors as for getJson; a 401 goes back to pairing. */
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' })
+  const data = await res.json().catch(() => ({}))
+  if (res.status === 401) {
+    window.location.replace(new URL('/pair', window.location.href))
+    throw new Error('Signed out')
+  }
+  if (!res.ok) throw new RequestError(data.error ?? `Request failed (${res.status})`, data.reconnect === true)
+  return data as T
+}
