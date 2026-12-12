@@ -40,8 +40,9 @@ export interface HourlyPoint {
 
 export interface Forecast {
   current: { temperature: number; feelsLike: number; humidity: number; wind: number; code: number; isDay: boolean }
+  /** FORECAST_DAYS days, starting with today at the forecast location. */
   daily: { date: string; code: number; high: number; low: number; precipitation: number }[]
-  /** The next 72 hours, starting with the current hour. */
+  /** The next FORECAST_HOURS hours, starting with the current hour. */
   hourly: HourlyPoint[]
 }
 
@@ -76,6 +77,17 @@ interface OpenMeteoResponse {
   }
 }
 
+/** Days in the forecast: five pages of three. Open-Meteo forecasts at most 16. */
+export const FORECAST_DAYS = 15
+/** Hours in the hourly view: a week. Hour by hour further out isn't worth showing. */
+export const FORECAST_HOURS = 168
+/** Days on one page of the weather card, as in the calendar. */
+export const PAGE_DAYS = 3
+/** Hours on one page of the hourly view. */
+export const PAGE_HOURS = 24
+/** Days counted from today (0) at and after this index are shown as less certain. */
+export const CERTAIN_DAYS = 7
+
 export function forecastUrl(latitude: number, longitude: number, unit: TemperatureUnit): string {
   const params = new URLSearchParams({
     latitude: latitude.toFixed(3),
@@ -85,8 +97,8 @@ export function forecastUrl(latitude: number, longitude: number, unit: Temperatu
     hourly:
       'temperature_2m,weather_code,is_day,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m',
     timezone: 'auto',
-    forecast_days: '3',
-    forecast_hours: '72',
+    forecast_days: String(FORECAST_DAYS),
+    forecast_hours: String(FORECAST_HOURS),
     temperature_unit: unit,
     wind_speed_unit: unit === 'fahrenheit' ? 'mph' : 'kmh',
     precipitation_unit: unit === 'fahrenheit' ? 'inch' : 'mm',
@@ -260,4 +272,46 @@ export async function searchCities(query: string, signal?: AbortSignal): Promise
   const res = await fetch(citySearchUrl(query), { signal })
   if (!res.ok) throw new Error(`City search failed with status ${res.status}`)
   return parseCitySearch((await res.json()) as GeocodingResponse)
+}
+
+/** How many pages of PAGE_DAYS the days fill. */
+export function dayPageCount(dayCount: number): number {
+  return Math.max(1, Math.ceil(dayCount / PAGE_DAYS))
+}
+
+/** True for days far enough ahead that the forecast is only a rough guide. */
+export function isLessCertain(dayIndex: number): boolean {
+  return dayIndex >= CERTAIN_DAYS
+}
+
+const noon = (date: string) => new Date(`${date}T12:00:00`)
+
+/** "Today" for the first day, then the weekday and date: "Wed 16". */
+export function dayLabel(date: string, dayIndex: number, locale?: string): string {
+  if (dayIndex === 0) return 'Today'
+  // Built from parts: some engines format { weekday, day } together as "16 Wed".
+  const d = noon(date)
+  return `${d.toLocaleDateString(locale, { weekday: 'short' })} ${d.toLocaleDateString(locale, { day: 'numeric' })}`
+}
+
+/** "Next 3 days" on the first page, else the page's dates: "Dec 15 – 17", or "Dec 30 – Jan 1" across months. */
+export function dayRangeLabel(dates: string[], page: number, locale?: string): string {
+  if (page === 0 || dates.length === 0) return `Next ${PAGE_DAYS} days`
+  const first = noon(dates[0])
+  const last = noon(dates[dates.length - 1])
+  const start = first.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
+  if (dates.length === 1) return start
+  const sameMonth = first.getMonth() === last.getMonth()
+  const end = last.toLocaleDateString(locale, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })
+  return `${start} – ${end}`
+}
+
+/**
+ * The hourly view's page for a day: the page holding that day's noon, else its first hour (today's noon may
+ * have passed). -1 when the hours don't reach the day.
+ */
+export function hourlyPageForDay(hours: { time: string }[], date: string): number {
+  let index = hours.findIndex((h) => h.time === `${date}T12:00`)
+  if (index < 0) index = hours.findIndex((h) => h.time.startsWith(date))
+  return index < 0 ? -1 : Math.floor(index / PAGE_HOURS)
 }

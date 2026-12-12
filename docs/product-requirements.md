@@ -51,9 +51,11 @@ Simply Display is an always-on web page for a wall or counter tablet. While nobo
 - **Acceptance criteria:**
   - [x] Uses the tablet's location; falls back to the last known location, then to the fallback location on the **Weather** tab.
   - [x] Shows the town name (e.g. "Evanston, IL", not the metro area "Chicago"), or the fallback location's name when it's used.
-  - [x] Shows current conditions (temperature, feels-like, humidity, wind) and a 3-day forecast (high/low, chance of rain), refreshed every 15 minutes, in the household's units (**Weather** tab).
+  - [x] Shows current conditions (temperature, feels-like, humidity, wind) and a 15-day forecast (high/low, chance of rain), refreshed every 15 minutes, in the household's units (**Weather** tab).
   - [x] A search button finds any city by name (results distinguish same-named places, e.g. "Paris, France" and "Paris, TX"). Picking one shows that city's weather until "My location" is tapped or the display returns to the slideshow.
-  - [x] Tapping anywhere on the weather card (other than its buttons) opens an hourly view for the next 72 hours, 24 hours at a time with previous/next arrows.
+  - [x] The forecast shows 3 days at a time (#75): arrows or a swipe page through five pages, a **Today** button returns to the first, and the header names the range ("Next 3 days", then "Dec 15 – 17"). Days after today show weekday and date ("Wed 16"). Paging goes back to the first page when the display returns to the slideshow or the city changes, and never opens the hourly view.
+  - [x] Days from the eighth on are dimmed and labeled "Less certain beyond 7 days", which screen readers also hear.
+  - [x] Tapping anywhere on the weather card (other than its buttons) opens an hourly view for the next 7 days, 24 hours at a time with previous/next arrows. Tapping a day opens it on that day's page; a day beyond the hourly data opens it at now.
   - [x] The hourly view switches between temperature (line, weather icons), chance of precipitation (bars, amount in the readout) and wind speed with gusts (two lines). Tapping or dragging across a chart, or the arrow keys, reads out each hour. A table view lists every hour, including wind direction.
   - [x] Hourly pages share one scale so they compare fairly; times are the location's local time.
 

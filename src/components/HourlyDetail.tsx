@@ -2,19 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { hourLabel, pageTitle, weekdayLabel } from '@/lib/chart'
-import { compassPoint, describeWeatherCode, type HourlyPoint } from '@/lib/weather'
+import { compassPoint, describeWeatherCode, PAGE_HOURS, type HourlyPoint } from '@/lib/weather'
 import HourlyChart, { type HourlyView } from './HourlyChart'
 import { ChartIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, DropletIcon, TableIcon, ThermometerIcon, WindIcon } from './icons'
 
 interface Props {
   place: string
   hours: HourlyPoint[]
+  /** The page to open on: 0 starts now; a day on the weather card opens that day's page. */
+  initialPage?: number
   windUnit: string
   precipUnit: string
   onClose: () => void
 }
-
-const PAGE_HOURS = 24
 
 const VIEWS: { id: HourlyView; label: string; Icon: typeof ThermometerIcon }[] = [
   { id: 'temperature', label: 'Temperature', Icon: ThermometerIcon },
@@ -22,11 +22,11 @@ const VIEWS: { id: HourlyView; label: string; Icon: typeof ThermometerIcon }[] =
   { id: 'wind', label: 'Wind', Icon: WindIcon },
 ]
 
-export default function HourlyDetail({ place, hours, windUnit, precipUnit, onClose }: Props) {
+export default function HourlyDetail({ place, hours, initialPage = 0, windUnit, precipUnit, onClose }: Props) {
   const [view, setView] = useState<HourlyView>('temperature')
   const [table, setTable] = useState(false)
-  const [page, setPage] = useState(0)
   const pageCount = Math.max(1, Math.ceil(hours.length / PAGE_HOURS))
+  const [page, setPage] = useState(() => Math.max(0, Math.min(pageCount - 1, initialPage)))
   const pageHours = hours.slice(page * PAGE_HOURS, (page + 1) * PAGE_HOURS)
   const title = pageTitle(pageHours, page)
   const closeRef = useRef(onClose)

@@ -1,10 +1,24 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { ClientConfig } from '@/lib/config'
-import { describeWeatherCode, fetchForecast, fetchPlaceName, type CitySearchResult, type CurrentWeather, type Forecast } from '@/lib/weather'
+import {
+  dayLabel,
+  dayPageCount,
+  dayRangeLabel,
+  describeWeatherCode,
+  fetchForecast,
+  fetchPlaceName,
+  hourlyPageForDay,
+  isLessCertain,
+  CERTAIN_DAYS,
+  PAGE_DAYS,
+  type CitySearchResult,
+  type CurrentWeather,
+  type Forecast,
+} from '@/lib/weather'
 import { usePolling } from './hooks'
-import { LocationIcon, SearchIcon, WeatherIcon } from './icons'
+import { ChevronLeftIcon, ChevronRightIcon, LocationIcon, SearchIcon, WeatherIcon } from './icons'
 import CitySearch from './CitySearch'
 import HourlyDetail from './HourlyDetail'
 
@@ -98,9 +112,10 @@ export default function Weather({ config, city, onCityChange, session, isWakingT
   const { place, error: locationError } = useLocation(config.fallbackLocation)
   const placeName = usePlaceName(place)
   const [searchSession, setSearchSession] = useState<number | null>(null)
-  const [detailSession, setDetailSession] = useState<number | null>(null)
+  // The hourly view, and the page it opens on: 0 from the card, a day's page from that day.
+  const [detail, setDetail] = useState<{ session: number; page: number } | null>(null)
   const searching = searchSession === session
-  const showingDetail = detailSession === session
+  const showingDetail = detail?.session === session
 
   const target = city ?? place
   const latitude = target?.latitude
@@ -116,6 +131,29 @@ export default function Weather({ config, city, onCityChange, session, isWakingT
   const { data, error } = usePolling(target ? load : null, 15 * 60 * 1000)
   // Ignore the previous place's forecast while the new one loads.
   const forecast = data?.key === targetKey ? data.forecast : null
+  // Like the calendar, paging resets when the display goes back to photos, and for another place.
+  const [nav, setNav] = useState({ page: 0, session, key: targetKey })
+  const page = nav.session === session && nav.key === targetKey ? nav.page : 0
+  const pageCount = forecast ? dayPageCount(forecast.daily.length) : 1
+  const goToPage = (next: number) => setNav({ page: Math.max(0, Math.min(pageCount - 1, next)), session, key: targetKey })
+  // A swipe across the days pages them, and the click that ends it mustn't also open the hourly view.
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const swipedAt = useRef(0)
+  const justSwiped = () => Date.now() - swipedAt.current < 400
+  const onPointerDown = (e: PointerEvent) => {
+    swipe.current = { x: e.clientX, y: e.clientY }
+  }
+  const onPointerUp = (e: PointerEvent) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start) return
+    const dx = e.clientX - start.x
+    const dy = e.clientY - start.y
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+    swipedAt.current = Date.now()
+    if (dx < 0 && page < pageCount - 1) goToPage(page + 1)
+    else if (dx > 0 && page > 0) goToPage(page - 1)
+  }
   // Only the tablet's own location goes to the slideshow; a failed refresh keeps the last reading there.
   const local = !city && forecast ? forecast.current : null
   useEffect(() => {
@@ -125,13 +163,13 @@ export default function Weather({ config, city, onCityChange, session, isWakingT
   const precipUnit = config.temperatureUnit === 'fahrenheit' ? 'in' : 'mm'
   const title = city ? city.name : placeName || 'Weather'
   const canOpenDetail = Boolean(forecast && forecast.hourly.length > 0)
-  const openDetail = () => {
-    if (canOpenDetail && !isWakingTap()) setDetailSession(session)
+  const openDetail = (hourlyPage = 0) => {
+    if (canOpenDetail && !isWakingTap() && !justSwiped()) setDetail({ session, page: hourlyPage })
   }
 
   return (
     <>
-      <div className={canOpenDetail ? 'weather card is-tappable' : 'weather card'} onClick={openDetail}>
+      <div className={canOpenDetail ? 'weather card is-tappable' : 'weather card'} onClick={() => openDetail()}>
         <div className="card-title weather-title">
           {city ? <LocationIcon className="card-icon" /> : <WeatherIcon className="card-icon" />}
           <h2>{title}</h2>
@@ -158,6 +196,18 @@ export default function Weather({ config, city, onCityChange, session, isWakingT
         {forecast ? (
           <>
             <ForecastView forecast={forecast} windUnit={windUnit} />
+            <DayPages
+              forecast={forecast}
+              page={page}
+              pageCount={pageCount}
+              onPage={(next) => {
+                if (!isWakingTap()) goToPage(next)
+              }}
+              onOpenDay={(hourlyPage) => openDetail(hourlyPage)}
+              onPointerDown={onPointerDown}
+              onPointerUp={onPointerUp}
+              onPointerCancel={() => (swipe.current = null)}
+            />
             {canOpenDetail ? (
               // The whole card opens the detail; this button is the keyboard and screen-reader way in.
               <button type="button" className="weather-more" aria-label="Show hour-by-hour weather">
@@ -175,9 +225,10 @@ export default function Weather({ config, city, onCityChange, session, isWakingT
         <HourlyDetail
           place={title === 'Weather' ? '' : title}
           hours={forecast.hourly}
+          initialPage={detail.page}
           windUnit={windUnit}
           precipUnit={precipUnit}
-          onClose={() => setDetailSession(null)}
+          onClose={() => setDetail(null)}
         />
       ) : null}
       {searching ? (
@@ -213,25 +264,116 @@ function ForecastView({ forecast, windUnit }: { forecast: Forecast; windUnit: st
           Wind {Math.round(forecast.current.wind)} {windUnit}
         </span>
       </div>
+    </>
+  )
+}
+
+interface DayPagesProps {
+  forecast: Forecast
+  page: number
+  pageCount: number
+  onPage: (page: number) => void
+  /** Opens the hourly view on the given page. */
+  onOpenDay: (hourlyPage: number) => void
+  onPointerDown: (e: PointerEvent) => void
+  onPointerUp: (e: PointerEvent) => void
+  onPointerCancel: () => void
+}
+
+/** The daily forecast, PAGE_DAYS at a time, paged with arrows or a swipe like the calendar. */
+function DayPages({ forecast, page, pageCount, onPage, onOpenDay, onPointerDown, onPointerUp, onPointerCancel }: DayPagesProps) {
+  const first = page * PAGE_DAYS
+  const days = forecast.daily.slice(first, first + PAGE_DAYS)
+  const range = dayRangeLabel(
+    days.map((d) => d.date),
+    page,
+  )
+  const anyUncertain = days.some((_, i) => isLessCertain(first + i))
+  // The arrows and Today sit inside the tappable card: their taps mustn't open the hourly view.
+  const press = (next: number) => (e: { stopPropagation: () => void }) => {
+    e.stopPropagation()
+    onPage(next)
+  }
+
+  return (
+    <div className="weather-pages" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
+      <div className="weather-nav">
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Previous days"
+          title="Previous days"
+          disabled={page === 0}
+          onClick={press(page - 1)}
+        >
+          <ChevronLeftIcon />
+        </button>
+        <span className="weather-range" aria-live="polite">
+          {range}
+        </span>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Next days"
+          title="Next days"
+          disabled={page >= pageCount - 1}
+          onClick={press(page + 1)}
+        >
+          <ChevronRightIcon />
+        </button>
+        {page > 0 ? (
+          <button type="button" className="chip" onClick={press(0)}>
+            Today
+          </button>
+        ) : null}
+      </div>
       <ul className="weather-days">
-        {forecast.daily.map((day, i) => {
+        {days.map((day, i) => {
+          const index = first + i
           const info = describeWeatherCode(day.code)
-          const label =
-            i === 0 ? 'Today' : new Date(`${day.date}T12:00:00`).toLocaleDateString([], { weekday: 'short' })
-          return (
-            <li key={day.date}>
+          const label = dayLabel(day.date, index)
+          const uncertain = isLessCertain(index)
+          const hourlyPage = hourlyPageForDay(forecast.hourly, day.date)
+          const cells = (
+            <>
               <span className="wd-name">{label}</span>
-              <span className="wd-icon" aria-label={info.label}>
+              <span className="wd-icon" aria-hidden>
                 {info.icon}
               </span>
               <span className="wd-range">
                 {Math.round(day.high)}° <span className="muted">{Math.round(day.low)}°</span>
               </span>
               <span className="wd-rain">💧{Math.round(day.precipitation)}%</span>
+            </>
+          )
+          const description = `${label}: ${info.label}, high ${Math.round(day.high)}°, low ${Math.round(day.low)}°, ${Math.round(
+            day.precipitation,
+          )}% chance of rain${uncertain ? ', less certain' : ''}`
+          return (
+            <li key={day.date} className={uncertain ? 'is-uncertain' : undefined}>
+              {hourlyPage >= 0 ? (
+                <button
+                  type="button"
+                  className="wd-row"
+                  aria-label={`${description}. Show hour by hour`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onOpenDay(hourlyPage)
+                  }}
+                >
+                  {cells}
+                </button>
+              ) : (
+                // Beyond the hourly data: a tap falls through to the card, which opens the hourly view at now.
+                <div className="wd-row" role="group" aria-label={description}>
+                  {cells}
+                </div>
+              )}
             </li>
           )
         })}
       </ul>
-    </>
+      {anyUncertain ? <p className="muted weather-note">Less certain beyond {CERTAIN_DAYS} days</p> : null}
+    </div>
   )
 }

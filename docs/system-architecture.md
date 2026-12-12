@@ -16,7 +16,7 @@ A single Next.js application, hosted on Vercel and deployed from GitHub. It has 
 | Vercel Blob (private store) | The screen-sized copies of picked photos, encrypted, one folder per household; read only by the server |
 | Google Calendar API (`www.googleapis.com/calendar/v3`) | Server lists the owner's calendars and fetches events with their read-only grant, cached a minute per household |
 | Google OAuth (`accounts.google.com`, `oauth2.googleapis.com`) | Owner sign-in, the calendar grant, and refreshing access tokens |
-| Open-Meteo forecast (`api.open-meteo.com`) | Browser fetches current, daily (3 days) and hourly (72 hours) weather in one request (no key) |
+| Open-Meteo forecast (`api.open-meteo.com`) | Browser fetches current, daily (15 days) and hourly (7 days) weather in one request (no key) |
 | Open-Meteo geocoding (`geocoding-api.open-meteo.com`) | Browser searches city names for the ad hoc city search (no key) |
 | BigDataCloud reverse geocoding | Browser looks up the town name for the tablet's location, rounded to ~1 km (no key) |
 
@@ -70,9 +70,9 @@ flowchart LR
 | `Display` | Switches between slideshow and dashboard; idle timer; wake lock; the "session" counter and waking-tap guard (see flows); holds the weather card's latest reading for the tablet's location and passes it to `Slideshow` |
 | `Slideshow` | Shuffled cross-fading photos (the household's copies, already sized), clock overlay and a weather chip (icon and temperature, top right) once a reading is in; with no photos, just the clock and the chip. Both overlays fade out while the dashboard is open |
 | `Dashboard` | Clock, weather card, calendar, photos hint icon; a tap on the background (outside cards, calendar column, controls and pop-ups) returns to photos |
-| `Weather` | Location, town name, forecast polling, ad hoc city; opens `CitySearch` and `HourlyDetail`; reports the current reading for the tablet's own location (never a searched city) through `onLocalWeather`, so the slideshow needs no requests of its own |
+| `Weather` | Location, town name, forecast polling, ad hoc city; pages the days 3 at a time (arrows, swipe, Today; days 8–15 marked less certain); opens `CitySearch` and `HourlyDetail` (on a tapped day's page); reports the current reading for the tablet's own location (never a searched city) through `onLocalWeather`, so the slideshow needs no requests of its own |
 | `CitySearch` | Debounced (300 ms, 2+ characters) city search, 8 results |
-| `HourlyDetail`, `HourlyChart` | 72-hour view in 24-hour pages; temperature, precipitation and wind charts as hand-drawn SVG; tap/drag and keyboard readout; table view |
+| `HourlyDetail`, `HourlyChart` | 7-day view in 24-hour pages, opening on page 0 or a tapped day's page; temperature, precipitation and wind charts as hand-drawn SVG; tap/drag and keyboard readout; table view |
 | `Agenda` | Calendar polling, paging by offset (arrows, swipe, Today); member legend and calendar legend (with "didn't load" marks); event rows with member badges; opens `EventDetail` |
 | `EventDetail` | One event's full details: calendar, when, repeats, who it's for, reminders, location, video link, organizer, guests, notes |
 | `MemberBadges` | Initial badges for tagged family members, their colors, and screen-reader names ("For Mia and Leo") |
@@ -100,7 +100,7 @@ flowchart LR
 | `householdDeletion.ts`, `confirmName.ts` | Deleting a household: its Blob folder, then revoking its Google grant (best effort), then its row, whose cascades remove the rest. The owner confirms by typing the household's name |
 | `eventFormat.ts` | Event date/time ranges, reminders and guest summaries for display |
 | `family.ts` | Family member parsing (names and nicknames), badge labels, and finding `@Name` tags in event notes |
-| `weather.ts` | Forecast request and parsing, weather codes, compass points, place names, city search |
+| `weather.ts` | Forecast request and parsing, weather codes, compass points, place names, city search; day pages, day and range labels, the less-certain cutoff and a day's hourly page |
 | `chart.ts` | Axis scales, hour/weekday labels, page titles |
 | `dates.ts` | Day keys per time zone, date arithmetic, time-zone validation |
 | `db/client.ts` | `getDb()`: a shared `pg` pool from `DATABASE_URL`, created on first use |
@@ -148,7 +148,7 @@ Server configuration is environment variables. On Vercel they're set for Product
 - **`CalendarSource`:** `{ index, name, ok }`, one per configured calendar, in configuration order. `ok` is false when it couldn't be loaded this time; `index` matches `CalendarEvent.calendarIndex`, so colors don't shift when a calendar fails.
 - **`CalendarDay`:** `{ date: "YYYY-MM-DD", events: CalendarEvent[] }`.
 - **`CalendarEvent`:** title, location, calendar name and index (color), all-day flag, start and end (ISO instants, or `YYYY-MM-DD` with an exclusive end for all-day), plain-text description (≤ 4,000 characters), organizer, attendees (≤ 50, each with a reply status), `https` video link, recurring flag, family members tagged with `@Name` (indexes into the household's members; the tags are matched on the server and tag-only lines removed from the notes), reminders (≤ 10; minutes before the start or a fixed instant).
-- **`Forecast`:** current conditions, 3 daily entries, and 72 hourly points (temperature, weather code, day/night, chance and amount of precipitation, wind, gusts, direction).
+- **`Forecast`:** current conditions, 15 daily entries, and 168 hourly points (temperature, weather code, day/night, chance and amount of precipitation, wind, gusts, direction).
 - **`ClientConfig`:** temperature unit, fallback location, idle and slide seconds, family members (name and badge label). It contains no secrets.
 - **Pairing code:** 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no `0/O`, `1/I/L`), shown as `K7P-4QD` and read in any case, with or without the hyphen. Stored in `pairing_codes` as a SHA-256 hash, with a hash of the tablet's nonce, an expiry 10 minutes out and, once approved, the device it created.
 
@@ -169,7 +169,7 @@ Server configuration is environment variables. On Vercel they're set for Product
 
 ### Dashboard state and resets
 
-- `Display` keeps a session counter that increases each time the display returns to photos. Pop-ups (city search, hourly view, event details) and calendar paging record the session they were opened in, and only show while it's current. So returning to photos resets everything without effects that reset state.
+- `Display` keeps a session counter that increases each time the display returns to photos. Pop-ups (city search, hourly view, event details) and calendar and weather paging record the session they were opened in (weather paging also records the place), and only show while it's current. So returning to photos resets everything without effects that reset state.
 - `Display` also exposes `isWakingTap()`, which is true for 600 ms after the dashboard appears. The dashboard background, the weather card and calendar events ignore taps during that time.
 - Pop-ups sit outside the cards in the page structure, so tapping a pop-up's backdrop doesn't count as a tap on the card underneath.
 - A tap on the dashboard returns to photos unless it lands inside a card, the calendar column (so swipes between day cards don't leave), a button or link, or a pop-up and its backdrop.
@@ -373,7 +373,7 @@ sequenceDiagram
 | Read calendars through secret ICS URLs | Superseded (#31) | Replaced by the Google Calendar API (#27); iCal support dropped rather than kept per household |
 | Shared-secret cookie auth | Superseded (#31) | Replaced by Google sign-in for owners and paired device tokens for tablets |
 | Call keyless weather and place services from the browser | Accepted | No secrets involved; keeps the server small; uses the tablet's own location |
-| Hourly data in the main forecast request (72 h) | Accepted | One request serves the card and the hourly view |
+| Hourly data in the main forecast request (7 days, with 15 days of daily data) | Accepted | One request serves the card and the hourly view. Open-Meteo forecasts at most 16 days; 15 makes five full pages of 3, and hour by hour beyond a week isn't worth showing (#75) |
 | Hand-drawn SVG charts | Accepted | Avoids a chart dependency for three small charts |
 | Calendar paging on the server by day offset | Accepted | Recurrence expansion stays server-side; the browser never receives Google tokens |
 | Session counter for dashboard resets | Accepted | Resets pop-ups and paging on return to photos without effects that set state |
