@@ -56,8 +56,19 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 .weather-temp { font-size: 4rem; font-weight: 300; line-height: 1; }
 .weather-label { font-size: 1.2rem; color: var(--muted); }
 .weather-details { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0; color: var(--muted); }
-.weather-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 14px; }
-.weather-days li { display: grid; grid-template-columns: 4.5rem 2.5rem 1fr auto; align-items: center; font-size: 1.15rem; }
+.weather-pages { border-top: 1px solid var(--border); padding-top: 10px; touch-action: pan-y; }
+.weather-nav { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.weather-range { font-size: 1.05rem; font-weight: 600; min-width: 8.5rem; text-align: center; }
+.weather-nav .chip { margin-left: auto; }
+.weather-days { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.wd-row {
+  font: inherit; font-size: 1.15rem; display: grid; grid-template-columns: 5rem 2.5rem 1fr auto; align-items: center;
+  width: 100%; padding: 3px 0; border: 0; background: none; color: inherit; text-align: left;
+}
+button.wd-row { cursor: pointer; border-radius: 8px; }
+button.wd-row:hover, button.wd-row:focus-visible { background: rgba(255, 255, 255, 0.06); outline: none; }
+.weather-days .is-uncertain .wd-row { opacity: 0.55; }
+.weather-note { margin: 8px 0 0; font-size: 0.9rem; }
 .wd-icon { font-size: 1.5rem; }
 .wd-rain { color: var(--muted); font-size: 0.95rem; }
 
