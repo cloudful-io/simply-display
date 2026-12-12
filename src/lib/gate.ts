@@ -41,7 +41,16 @@ export function isPairingPath(pathname: string): boolean {
 const PAIRING_PUBLIC_PATHS = new Set(['/pair', '/api/pair/start', '/api/pair/status'])
 
 /** Pages and files anyone may load: matched exactly, so a new route can't become public by its name. */
-const PUBLIC_PATHS = new Set(['/privacy', '/terms', '/favicon.ico', '/manifest.webmanifest', '/icon.svg'])
+const PUBLIC_PATHS = new Set([
+  '/privacy',
+  '/terms',
+  '/favicon.ico',
+  '/manifest.webmanifest',
+  '/icon.svg',
+  // The homepage's demo clip and its poster (public/demo).
+  '/demo/simply-display.webm',
+  '/demo/simply-display-poster.jpg',
+])
 
 const isApi = (pathname: string) => pathname === '/api' || pathname.startsWith('/api/')
 

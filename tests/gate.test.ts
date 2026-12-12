@@ -50,6 +50,16 @@ describe('household gate', () => {
     expect(gate('/api/pairx')).toEqual({ action: 'unauthorized' })
   })
 
+  it('serves the homepage demo clip and its poster to anyone, and nothing else in its folder', () => {
+    for (const pathname of ['/demo/simply-display.webm', '/demo/simply-display-poster.jpg']) {
+      expect(gate(pathname)).toEqual({ action: 'allow' })
+      expect(gate(pathname, null, 'missing')).toEqual({ action: 'allow' })
+    }
+    for (const pathname of ['/demo', '/demo/', '/demo/other.webm', '/demo/simply-display.webm/x']) {
+      expect(gate(pathname).action, pathname).toBe('redirect')
+    }
+  })
+
   it('sends a tablet still opening the retired token login to the display', () => {
     expect(gate('/login')).toEqual({ action: 'redirect', to: '/' })
     expect(gate('/api/login')).toEqual({ action: 'unauthorized' })

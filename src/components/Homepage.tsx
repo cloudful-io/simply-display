@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { BrandMark } from './Brand'
+import DemoClip from './DemoClip'
 
 /**
- * The demo video's YouTube id (shown unlisted, from youtube-nocookie.com); empty hides the video.
+ * The full demo video's YouTube id (shown unlisted, from youtube-nocookie.com); empty hides its section.
  * The site's Content-Security-Policy (next.config.ts) allows frames from that host.
  */
 const DEMO_VIDEO_ID = ''
@@ -73,7 +74,7 @@ export default function Homepage() {
             </div>
             <p className="home-note">Works in the browser on any tablet. Nothing to install.</p>
           </div>
-          <DisplayPreview />
+          <DemoClip />
         </section>
 
         {DEMO_VIDEO_ID ? (
@@ -169,53 +170,6 @@ export default function Homepage() {
           <Link href="/terms">Terms of service</Link>
         </nav>
       </footer>
-    </div>
-  )
-}
-
-/** An illustration of a tablet showing the display: a scenic "photo", the clock, the weather and today's events. */
-function DisplayPreview() {
-  return (
-    <div className="home-preview" role="img" aria-label="A tablet showing a photo with the time, the weather and today’s family events">
-      <div className="home-tablet">
-        <div className="home-screen">
-          <svg className="home-scene" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden>
-            <defs>
-              <linearGradient id="home-sky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#1e3a8a" />
-                <stop offset="0.55" stopColor="#c2410c" />
-                <stop offset="1" stopColor="#fbbf24" />
-              </linearGradient>
-            </defs>
-            <rect width="400" height="260" fill="url(#home-sky)" />
-            <circle cx="290" cy="150" r="34" fill="#fde68a" opacity="0.9" />
-            <path d="M0 190 L70 130 L130 175 L200 110 L280 180 L340 140 L400 170 L400 260 L0 260Z" fill="#3b1f4a" />
-            <path d="M0 220 L90 180 L170 215 L260 175 L340 210 L400 195 L400 260 L0 260Z" fill="#1c1030" />
-          </svg>
-          <div className="home-weather">☀ 48°</div>
-          <div className="home-clock">
-            <span className="home-time">7:42</span>
-            <span className="home-date">Friday, December 11</span>
-          </div>
-        </div>
-      </div>
-      <div className="home-agenda">
-        <p className="home-agenda-title">Today</p>
-        <AgendaItem time="8:00" title="Soccer practice" who="Mia" color="#60a5fa" />
-        <AgendaItem time="12:30" title="Lunch with Grandma" who="All" color="#a78bfa" />
-        <AgendaItem time="5:15" title="Piano lesson" who="Leo" color="#34d399" />
-      </div>
-    </div>
-  )
-}
-
-function AgendaItem({ time, title, who, color }: { time: string; title: string; who: string; color: string }) {
-  return (
-    <div className="home-agenda-item">
-      <span className="home-agenda-bar" style={{ background: color }} />
-      <span className="home-agenda-time">{time}</span>
-      <span className="home-agenda-name">{title}</span>
-      <span className="home-agenda-who">{who}</span>
     </div>
   )
 }
