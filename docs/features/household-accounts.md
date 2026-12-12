@@ -103,7 +103,7 @@ The owner's **Devices** page lists each tablet with its name, when it was paired
 | --- | --- |
 | Google access revoked or expired | The dashboard shows "Reconnect Google" to the owner (not on the tablet); the tablet keeps the last good data and a "may be out of date" note. |
 | No calendars picked | The calendar card shows "No calendars selected", with a hint to use the settings page. |
-| No photos picked | The slideshow shows the clock and date on a plain background. |
+| No photos picked | The slideshow shows the clock, the date and the weather chip on a plain background. |
 | Pairing code mistyped | "That code didn't match", with a limited number of attempts. |
 
 ## Technical behavior
